@@ -86,6 +86,31 @@ TEST_CASE("Vector ALU instructions", "[graphics][rdna2]")
     CHECK_FALSE(DecodeRdna2(std::array<uint32_t, 1>{0xD503'0000})); // Its second dword is missing.
 }
 
+TEST_CASE("Operandless VOP1 instructions never consume an extension dword", "[graphics][rdna2]")
+{
+    // AMD's RDNA2 ISA defines these VOP1 instructions without SRC0:
+    // v_nop, v_pipeflush and v_clrexcp. Test every possible encoding of
+    // the unused field because titles may leave arbitrary bits there.
+    constexpr std::array<uint32_t, 3> kOperandlessOpcodes{0x00, 0x1B, 0x41};
+    for (const uint32_t opcode : kOperandlessOpcodes)
+    {
+        for (uint32_t source = 0; source < 512; ++source)
+        {
+            const std::array words{0x7E00'0000U | (opcode << 9) | source, kEndProgram};
+            const auto program = DecodeRdna2Program(words);
+            REQUIRE(program);
+            REQUIRE(program->size() == 2);
+            CHECK(program->front().Words.size() == 1);
+            CHECK(program->back().Encoding == Rdna2Encoding::Sopp);
+            CHECK(program->back().Opcode == 1);
+        }
+    }
+
+    // VOP1 instructions that really take SRC0 still consume a literal.
+    CHECK(Decode(std::array{0x7E00'02FFU, kLiteralValue}) ==
+          std::pair(std::string_view("v_mov_b32"), size_t{2}));
+}
+
 TEST_CASE("Memory and export instructions", "[graphics][rdna2]")
 {
     // buffer_load_dword, tbuffer_store_format_xyzw, ds_read_b32, exp.
