@@ -124,6 +124,10 @@ TEST_CASE("Update and title quotas apply cumulatively across service configurati
     REQUIRE(first.CreateContainer("slot-a") == LocalSaveError::Success);
     REQUIRE(second.CreateContainer("slot-b") == LocalSaveError::Success);
 
+    uint64_t remaining = 0;
+    CHECK(first.GetRemainingQuota(remaining) == LocalSaveError::Success);
+    CHECK(remaining == 5);
+
     LocalSaveError error = LocalSaveError::Success;
     auto update = first.BeginUpdate("slot-a", error);
     REQUIRE(error == LocalSaveError::Success);
@@ -131,12 +135,18 @@ TEST_CASE("Update and title quotas apply cumulatively across service configurati
     CHECK(update->WriteBlob("a", Bytes("123")) == LocalSaveError::Success);
     CHECK(update->WriteBlob("b", Bytes("456")) == LocalSaveError::UpdateTooLarge);
     CHECK(update->Submit() == LocalSaveError::Success);
+    CHECK(first.GetRemainingQuota(remaining) == LocalSaveError::Success);
+    CHECK(remaining == 2);
+    CHECK(second.GetRemainingQuota(remaining) == LocalSaveError::Success);
+    CHECK(remaining == 2);
 
     auto overQuota = second.BeginUpdate("slot-b", error);
     REQUIRE(error == LocalSaveError::Success);
     REQUIRE(overQuota.has_value());
     CHECK(overQuota->WriteBlob("b", Bytes("456")) == LocalSaveError::Success);
     CHECK(overQuota->Submit() == LocalSaveError::QuotaExceeded);
+    CHECK(first.GetRemainingQuota(remaining) == LocalSaveError::Success);
+    CHECK(remaining == 2);
 
     std::vector<std::byte> loaded;
     CHECK(second.ReadBlob("slot-b", "b", loaded) == LocalSaveError::NotFound);
