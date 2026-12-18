@@ -157,6 +157,50 @@ TEST_CASE("Hashed container and blob names cannot escape the save directory", "[
     CHECK_FALSE(std::filesystem::exists(folder.Path().parent_path() / "escape-container"));
 }
 
+TEST_CASE("A later commit recovers orphaned staged blobs without losing committed data", "[kernel][saves]")
+{
+    const TempFolder folder("LocalSaveRecovery");
+    LocalSaveStore store(folder.Path() / "profile" / "title", "service-config");
+    REQUIRE(store.CreateContainer("slot") == LocalSaveError::Success);
+
+    LocalSaveError error = LocalSaveError::Success;
+    auto initial = store.BeginUpdate("slot", error);
+    REQUIRE(error == LocalSaveError::Success);
+    REQUIRE(initial.has_value());
+    REQUIRE(initial->WriteBlob("stable", Bytes("committed")) == LocalSaveError::Success);
+    REQUIRE(initial->Submit() == LocalSaveError::Success);
+
+    std::filesystem::path blobDirectory;
+    for (const auto& entry : std::filesystem::recursive_directory_iterator(store.ProviderDirectory()))
+    {
+        if (entry.is_directory() && entry.path().filename() == "Blobs")
+        {
+            blobDirectory = entry.path();
+            break;
+        }
+    }
+    REQUIRE_FALSE(blobDirectory.empty());
+    const auto orphan = blobDirectory / "orphan.blob";
+    {
+        std::ofstream stream(orphan, std::ios::binary);
+        stream << "unreferenced staged data";
+        REQUIRE(stream.good());
+    }
+
+    auto next = store.BeginUpdate("slot", error);
+    REQUIRE(error == LocalSaveError::Success);
+    REQUIRE(next.has_value());
+    REQUIRE(next->WriteBlob("next", Bytes("new revision")) == LocalSaveError::Success);
+    CHECK(next->Submit() == LocalSaveError::Success);
+    CHECK_FALSE(std::filesystem::exists(orphan));
+
+    std::vector<std::byte> loaded;
+    CHECK(store.ReadBlob("slot", "stable", loaded) == LocalSaveError::Success);
+    CHECK(loaded == Bytes("committed"));
+    CHECK(store.ReadBlob("slot", "next", loaded) == LocalSaveError::Success);
+    CHECK(loaded == Bytes("new revision"));
+}
+
 TEST_CASE("The local save store detects modified content instead of returning it", "[kernel][saves]")
 {
     const TempFolder folder("LocalSaveCorruption");
