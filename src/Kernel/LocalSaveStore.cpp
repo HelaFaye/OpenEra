@@ -708,6 +708,11 @@ LocalSaveError CommitUpdate(const std::shared_ptr<LocalSaveStore::State>& state,
 }
 } // namespace
 
+LocalSaveStore::LocalSaveStore(std::filesystem::path profileTitleDirectory, std::string_view serviceConfigurationId)
+    : LocalSaveStore(std::move(profileTitleDirectory), serviceConfigurationId, Limits{})
+{
+}
+
 LocalSaveStore::LocalSaveStore(std::filesystem::path profileTitleDirectory, std::string_view serviceConfigurationId,
                                Limits limits)
 {
@@ -882,7 +887,7 @@ std::optional<LocalSaveStore::Update> LocalSaveStore::BeginUpdate(std::string_vi
                               {
                                   return loaded;
                               }
-                              update.emplace(m_state, name, manifest.Revision);
+                              update = Update(m_state, name, manifest.Revision);
                               return LocalSaveError::Success;
                           });
     if (error != LocalSaveError::Success)
@@ -916,6 +921,10 @@ LocalSaveError LocalSaveStore::ReadBlob(std::string_view container, std::string_
                                           if (found == manifest.Blobs.end())
                                           {
                                               return LocalSaveError::NotFound;
+                                          }
+                                          if (found->second.Size > m_state->Bounds.MaximumUpdateBytes)
+                                          {
+                                              return LocalSaveError::CorruptData;
                                           }
                                           std::vector<std::byte> bytes;
                                           LocalSaveError readError = LocalSaveError::Success;
