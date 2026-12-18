@@ -300,6 +300,8 @@ public:
 
     StoreFileLock(const StoreFileLock&) = delete;
     StoreFileLock& operator=(const StoreFileLock&) = delete;
+    StoreFileLock(StoreFileLock&&) = delete;
+    StoreFileLock& operator=(StoreFileLock&&) = delete;
 
     [[nodiscard]] bool Acquired() const noexcept { return m_locked; }
 
