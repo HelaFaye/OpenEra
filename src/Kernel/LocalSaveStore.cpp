@@ -452,8 +452,7 @@ LocalSaveError LoadContainerManifest(const LocalSaveStore::State& state, std::st
     {
         return result;
     }
-    if (manifest.ServiceConfigurationId != state.ServiceConfigurationId || manifest.ContainerName != container ||
-        ToHex(*digest) != directory.filename().string())
+    if (manifest.ServiceConfigurationId != state.ServiceConfigurationId || manifest.ContainerName != container)
     {
         return LocalSaveError::CorruptData;
     }
@@ -510,10 +509,11 @@ LocalSaveError CalculateTitleUsage(const std::filesystem::path& root, uint64_t& 
             Manifest manifest;
             const auto loaded = ReadManifestFile(containerIt->path() / L"manifest.bin", manifest);
             if (loaded != LocalSaveError::Success || !ValidName(manifest.ServiceConfigurationId) ||
-                !ValidName(manifest.ContainerName) ||
-                false)
+                !ValidName(manifest.ContainerName))
             {
-                return loaded == LocalSaveError::Success ? LocalSaveError::CorruptData : loaded;
+                return loaded == LocalSaveError::Success || loaded == LocalSaveError::NotFound
+                           ? LocalSaveError::CorruptData
+                           : loaded;
             }
             const auto scidHash = HashName(manifest.ServiceConfigurationId);
             const auto containerHash = HashName(manifest.ContainerName);
@@ -804,8 +804,13 @@ LocalSaveError LocalSaveStore::DeleteContainer(std::string_view name)
                                  return loaded;
                              }
                              std::error_code error;
+                             const auto digest = HashName(container);
+                             if (!digest)
+                             {
+                                 return LocalSaveError::IoError;
+                             }
                              std::filesystem::remove_all(
-                                 m_state->ProviderDirectory / L"Containers" / ToHex(*HashName(container)), error);
+                                 m_state->ProviderDirectory / L"Containers" / ToHex(*digest), error);
                              return error ? LocalSaveError::IoError : LocalSaveError::Success;
                          });
 }
@@ -833,7 +838,7 @@ std::optional<std::vector<std::string>> LocalSaveStore::EnumerateContainers(Loca
                                   const auto loaded = ReadManifestFile(it->path() / L"manifest.bin", manifest);
                                   if (loaded != LocalSaveError::Success)
                                   {
-                                      return loaded;
+                                      return loaded == LocalSaveError::NotFound ? LocalSaveError::CorruptData : loaded;
                                   }
                                   const auto containerHash = HashName(manifest.ContainerName);
                                   if (manifest.ServiceConfigurationId != m_state->ServiceConfigurationId ||
