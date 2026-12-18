@@ -185,6 +185,10 @@ TEST_CASE("xg_xs.dll hands out texture computers", "[graphics][textures]")
 
 TEST_CASE("Texture descriptions enforce RDNA2 mode constraints", "[graphics][textures]")
 {
+    // These edge cases were raised in HelaFaye/Belobug-HUD-Audit-Handoff
+    // PR #7 (GPL-3.0-or-later) and cross-checked against the AMD addrlib
+    // GFX10 validation rules documented at the top of TextureLayout.cpp.
+    // This test and the implementation are OpenEra-native.
     const auto twoD = [](uint32_t swizzle, uint32_t samples, uint32_t block, uint32_t elementBytes)
     {
         return PlaneDesc{.Dimension = TextureDimension::Texture2D,
