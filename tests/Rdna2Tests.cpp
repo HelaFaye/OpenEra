@@ -88,9 +88,12 @@ TEST_CASE("Vector ALU instructions", "[graphics][rdna2]")
 
 TEST_CASE("Operandless VOP1 instructions never consume an extension dword", "[graphics][rdna2]")
 {
-    // AMD's RDNA2 ISA defines these VOP1 instructions without SRC0:
-    // v_nop, v_pipeflush and v_clrexcp. Test every possible encoding of
-    // the unused field because titles may leave arbitrary bits there.
+    // AMD's public RDNA2 ISA defines these VOP1 instructions without SRC0:
+    // v_nop, v_pipeflush and v_clrexcp. This regression was also identified
+    // in HelaFaye/Belobug-HUD-Audit-Handoff PR #7 (GPL-3.0-or-later); the
+    // behavior is checked against AMD's ISA, and no code is copied. Test
+    // every possible encoding of the unused field because titles may leave
+    // arbitrary bits there.
     constexpr std::array<uint32_t, 3> kOperandlessOpcodes{0x00, 0x1B, 0x41};
     for (const uint32_t opcode : kOperandlessOpcodes)
     {
