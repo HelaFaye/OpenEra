@@ -1,9 +1,7 @@
-#include <array>
 #include <cstddef>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
-#include <iterator>
 #include <string_view>
 #include <vector>
 
@@ -21,7 +19,10 @@ namespace
 std::vector<std::byte> Bytes(std::string_view text)
 {
     std::vector<std::byte> result(text.size());
-    std::memcpy(result.data(), text.data(), text.size());
+    if (!text.empty())
+    {
+        std::memcpy(result.data(), text.data(), text.size());
+    }
     return result;
 }
 } // namespace
