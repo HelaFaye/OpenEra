@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <bit>
 #include <cstring>
 #include <format>
 #include <limits>
@@ -354,20 +355,29 @@ bool ReadFileBytes(const std::filesystem::path& path, size_t maximumBytes, std::
         error = LocalSaveError::IoError;
         return false;
     }
-    if (length.QuadPart < 0 || static_cast<uint64_t>(length.QuadPart) > maximumBytes)
+    if (length.QuadPart < 0)
+    {
+        CloseHandle(file);
+        error = LocalSaveError::CorruptData;
+        return false;
+    }
+    static_assert(sizeof(size_t) == sizeof(length.QuadPart));
+    const size_t fileBytes = std::bit_cast<size_t>(length.QuadPart);
+    if (fileBytes > maximumBytes)
     {
         CloseHandle(file);
         error = LocalSaveError::CorruptData;
         return false;
     }
 
-    std::vector<std::byte> result(static_cast<size_t>(length.QuadPart));
+    std::vector<std::byte> result(fileBytes);
     size_t offset = 0;
     while (offset < result.size())
     {
         const DWORD asked = static_cast<DWORD>(std::min<size_t>(result.size() - offset, 1U << 20));
         DWORD received = 0;
-        if (ReadFile(file, result.data() + offset, asked, &received, nullptr) == FALSE || received == 0)
+        const auto remaining = std::span<std::byte>(result).subspan(offset);
+        if (ReadFile(file, remaining.data(), asked, &received, nullptr) == FALSE || received == 0)
         {
             CloseHandle(file);
             error = LocalSaveError::IoError;
@@ -419,7 +429,8 @@ bool WriteFileAtomically(const std::filesystem::path& path, std::span<const std:
     {
         const DWORD asked = static_cast<DWORD>(std::min<size_t>(bytes.size() - offset, 1U << 20));
         DWORD count = 0;
-        if (WriteFile(file, bytes.data() + offset, asked, &count, nullptr) == FALSE || count == 0)
+        const auto remaining = bytes.subspan(offset);
+        if (WriteFile(file, remaining.data(), asked, &count, nullptr) == FALSE || count == 0)
         {
             written = false;
             break;
