@@ -63,7 +63,8 @@ std::atomic<uint64_t>& TemporaryCounter() noexcept
     return counter;
 }
 
-bool ValidName(std::string_view name) noexcept
+// The bounds check caps the explicit Win32 int length to 128 bytes.
+[[gsl::suppress("type.1")]] bool ValidName(std::string_view name) noexcept
 {
     if (name.empty() || name.size() > LocalSaveStore::kMaximumNameBytes ||
         name.find('\0') != std::string_view::npos)
