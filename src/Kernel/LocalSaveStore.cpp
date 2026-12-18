@@ -32,6 +32,7 @@ namespace
 {
 using Digest = std::array<uint8_t, 32>;
 constexpr std::string_view kManifestMagic = "OESAVE01";
+constexpr std::string_view kProviderMagic = "OEPROV01";
 constexpr uint32_t kManifestVersion = 1;
 constexpr size_t kMaximumManifestBytes = size_t{4} << 20;
 constexpr uint32_t kMaximumBlobsPerContainer = 16'384;
@@ -449,9 +450,75 @@ LocalSaveError ReadManifestFile(const std::filesystem::path& path, Manifest& man
     return ParseManifest(bytes, manifest) ? LocalSaveError::Success : LocalSaveError::CorruptData;
 }
 
+LocalSaveError ReadProviderIdentity(const std::filesystem::path& directory, std::string& scid)
+{
+    std::vector<std::byte> bytes;
+    LocalSaveError error = LocalSaveError::Success;
+    if (!ReadFileBytes(directory / L"provider.bin", 256, bytes, error))
+    {
+        return error;
+    }
+    OpenEra::Core::ByteReader reader(bytes);
+    const auto magic = reader.ReadBytes(kProviderMagic.size());
+    const auto version = reader.ReadU32();
+    const auto length = reader.ReadU32();
+    if (!magic || std::memcmp(magic->data(), kProviderMagic.data(), kProviderMagic.size()) != 0 ||
+        !version || *version != 1 || !length || !ReadText(reader, *length, scid) || reader.Remaining() != 0)
+    {
+        return LocalSaveError::CorruptData;
+    }
+    return LocalSaveError::Success;
+}
+
+LocalSaveError EnsureProviderDirectory(const LocalSaveStore::State& state)
+{
+    std::error_code error;
+    std::filesystem::create_directories(state.ProviderDirectory, error);
+    if (error)
+    {
+        return LocalSaveError::IoError;
+    }
+
+    std::string storedScid;
+    const auto identity = ReadProviderIdentity(state.ProviderDirectory, storedScid);
+    if (identity == LocalSaveError::Success)
+    {
+        return storedScid == state.ServiceConfigurationId ? LocalSaveError::Success : LocalSaveError::CorruptData;
+    }
+    if (identity != LocalSaveError::NotFound)
+    {
+        return identity;
+    }
+
+    // A missing marker is recoverable only for an empty provider directory.
+    // Never adopt existing containers whose SCID identity cannot be verified.
+    for (std::filesystem::directory_iterator it(state.ProviderDirectory, error), end; !error && it != end;
+         it.increment(error))
+    {
+        return LocalSaveError::CorruptData;
+    }
+    if (error)
+    {
+        return LocalSaveError::IoError;
+    }
+
+    std::vector<std::byte> bytes;
+    AppendText(bytes, kProviderMagic);
+    AppendU32(bytes, 1);
+    AppendU32(bytes, static_cast<uint32_t>(state.ServiceConfigurationId.size()));
+    AppendText(bytes, state.ServiceConfigurationId);
+    return WriteFileAtomically(state.ProviderDirectory / L"provider.bin", bytes) ? LocalSaveError::Success
+                                                                                  : LocalSaveError::IoError;
+}
+
 LocalSaveError LoadContainerManifest(const LocalSaveStore::State& state, std::string_view container,
                                      Manifest& manifest)
 {
+    const auto provider = EnsureProviderDirectory(state);
+    if (provider != LocalSaveError::Success)
+    {
+        return provider;
+    }
     const auto digest = HashName(container);
     if (!digest)
     {
@@ -507,6 +574,12 @@ LocalSaveError CalculateTitleUsage(const std::filesystem::path& root, uint64_t& 
         {
             continue;
         }
+        std::string storedScid;
+        const auto provider = ReadProviderIdentity(scidIt->path(), storedScid);
+        if (provider != LocalSaveError::Success)
+        {
+            return provider == LocalSaveError::NotFound ? LocalSaveError::CorruptData : provider;
+        }
         const auto containers = scidIt->path() / L"Containers";
         if (!std::filesystem::exists(containers, error))
         {
@@ -534,7 +607,7 @@ LocalSaveError CalculateTitleUsage(const std::filesystem::path& root, uint64_t& 
             }
             const auto scidHash = HashName(manifest.ServiceConfigurationId);
             const auto containerHash = HashName(manifest.ContainerName);
-            if (!scidHash || !containerHash ||
+            if (storedScid != manifest.ServiceConfigurationId || !scidHash || !containerHash ||
                 ToPathKey(*scidHash) != scidIt->path().filename().string() ||
                 ToPathKey(*containerHash) != containerIt->path().filename().string())
             {
@@ -782,6 +855,11 @@ LocalSaveError LocalSaveStore::CreateContainer(std::string_view name)
     return WithStoreLock(m_state->ProfileTitleDirectory,
                          [&]
                          {
+                             const auto provider = EnsureProviderDirectory(*m_state);
+                             if (provider != LocalSaveError::Success)
+                             {
+                                 return provider;
+                             }
                              const auto directory = m_state->ProviderDirectory / L"Containers" / ToPathKey(*digest);
                              std::error_code error;
                              if (std::filesystem::exists(directory, error))
@@ -849,6 +927,11 @@ std::optional<std::vector<std::string>> LocalSaveStore::EnumerateContainers(Loca
     error = WithStoreLock(m_state->ProfileTitleDirectory,
                           [&]
                           {
+                              const auto provider = EnsureProviderDirectory(*m_state);
+                              if (provider != LocalSaveError::Success)
+                              {
+                                  return provider;
+                              }
                               const auto directory = m_state->ProviderDirectory / L"Containers";
                               std::error_code filesystemError;
                               if (!std::filesystem::exists(directory, filesystemError))
