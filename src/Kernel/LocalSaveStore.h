@@ -88,8 +88,8 @@ public:
     // The SCID is used only to isolate local namespaces. It does not assert that
     // the SCID is registered with Xbox services. Limits may be lowered for tests
     // or host policy, but cannot exceed the documented defaults.
-    LocalSaveStore(std::filesystem::path profileTitleDirectory, std::string_view serviceConfigurationId,
-                   Limits limits = {});
+    LocalSaveStore(std::filesystem::path profileTitleDirectory, std::string_view serviceConfigurationId);
+    LocalSaveStore(std::filesystem::path profileTitleDirectory, std::string_view serviceConfigurationId, Limits limits);
 
     [[nodiscard]] const std::filesystem::path& ProviderDirectory() const noexcept;
     [[nodiscard]] Limits GetLimits() const noexcept;
