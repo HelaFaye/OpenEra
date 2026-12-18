@@ -106,13 +106,17 @@ std::optional<Digest> HashName(std::string_view name)
     return HashBytes(AsBytes(name));
 }
 
-std::string ToHex(const Digest& digest)
+// Use the first 128 bits as a compact path key. The full SHA-256 remains in
+// each manifest; name collisions are rejected by comparing the original name,
+// and blob collisions are rejected by comparing the stored bytes.
+std::string ToPathKey(const Digest& digest)
 {
     constexpr char kHex[] = "0123456789abcdef";
     std::string text;
-    text.reserve(digest.size() * 2);
-    for (const uint8_t value : digest)
+    text.reserve(32);
+    for (size_t index = 0; index < 16; ++index)
     {
+        const uint8_t value = digest.at(index);
         text.push_back(kHex[value >> 4]);
         text.push_back(kHex[value & 0x0F]);
     }
@@ -454,7 +458,7 @@ LocalSaveError LoadContainerManifest(const LocalSaveStore::State& state, std::st
     {
         return LocalSaveError::IoError;
     }
-    const auto directory = state.ProviderDirectory / L"Containers" / ToHex(*digest);
+    const auto directory = state.ProviderDirectory / L"Containers" / ToPathKey(*digest);
     const auto result = ReadManifestFile(directory / L"manifest.bin", manifest);
     if (result != LocalSaveError::Success)
     {
@@ -532,8 +536,8 @@ LocalSaveError CalculateTitleUsage(const std::filesystem::path& root, uint64_t& 
             const auto scidHash = HashName(manifest.ServiceConfigurationId);
             const auto containerHash = HashName(manifest.ContainerName);
             if (!scidHash || !containerHash ||
-                ToHex(*scidHash) != scidIt->path().filename().string() ||
-                ToHex(*containerHash) != containerIt->path().filename().string())
+                ToPathKey(*scidHash) != scidIt->path().filename().string() ||
+                ToPathKey(*containerHash) != containerIt->path().filename().string())
             {
                 return LocalSaveError::CorruptData;
             }
@@ -561,7 +565,7 @@ void CleanupUnreferencedBlobs(const std::filesystem::path& containerDirectory, c
         std::set<std::wstring> live;
         for (const auto& entry : manifest.Blobs)
         {
-            live.insert(std::filesystem::path(ToHex(entry.second.Hash) + ".blob").native());
+            live.insert(std::filesystem::path(ToPathKey(entry.second.Hash) + ".blob").native());
         }
         std::error_code error;
         for (std::filesystem::directory_iterator it(directory, error), end; !error && it != end; it.increment(error))
@@ -582,7 +586,7 @@ void CleanupUnreferencedBlobs(const std::filesystem::path& containerDirectory, c
 LocalSaveError WriteContentBlob(const std::filesystem::path& containerDirectory, const Digest& digest,
                                 std::span<const std::byte> bytes)
 {
-    const auto path = containerDirectory / L"Blobs" / (ToHex(digest) + ".blob");
+    const auto path = containerDirectory / L"Blobs" / (ToPathKey(digest) + ".blob");
     std::error_code existsError;
     if (std::filesystem::exists(path, existsError))
     {
@@ -688,7 +692,7 @@ LocalSaveError CommitUpdate(const std::shared_ptr<LocalSaveStore::State>& state,
                              }
 
                              const auto directory = state->ProviderDirectory / L"Containers" /
-                                                    ToHex(*HashName(container));
+                                                    ToPathKey(*HashName(container));
                              for (const auto& change : changes)
                              {
                                  const auto& data = change.second;
@@ -744,7 +748,7 @@ LocalSaveStore::LocalSaveStore(std::filesystem::path profileTitleDirectory, std:
     }
     m_state = std::make_shared<State>();
     m_state->ProfileTitleDirectory = std::move(root);
-    m_state->ProviderDirectory = m_state->ProfileTitleDirectory / L"Scids" / ToHex(*scidHash);
+    m_state->ProviderDirectory = m_state->ProfileTitleDirectory / L"Scids" / ToPathKey(*scidHash);
     m_state->ServiceConfigurationId = std::string(serviceConfigurationId);
     m_state->Bounds = limits;
 }
@@ -774,7 +778,7 @@ LocalSaveError LocalSaveStore::CreateContainer(std::string_view name)
     return WithStoreLock(m_state->ProfileTitleDirectory,
                          [&]
                          {
-                             const auto directory = m_state->ProviderDirectory / L"Containers" / ToHex(*digest);
+                             const auto directory = m_state->ProviderDirectory / L"Containers" / ToPathKey(*digest);
                              std::error_code error;
                              if (std::filesystem::exists(directory, error))
                              {
@@ -830,7 +834,7 @@ LocalSaveError LocalSaveStore::DeleteContainer(std::string_view name)
                                  return LocalSaveError::IoError;
                              }
                              std::filesystem::remove_all(
-                                 m_state->ProviderDirectory / L"Containers" / ToHex(*digest), error);
+                                 m_state->ProviderDirectory / L"Containers" / ToPathKey(*digest), error);
                              return error ? LocalSaveError::IoError : LocalSaveError::Success;
                          });
 }
@@ -863,7 +867,7 @@ std::optional<std::vector<std::string>> LocalSaveStore::EnumerateContainers(Loca
                                   const auto containerHash = HashName(manifest.ContainerName);
                                   if (manifest.ServiceConfigurationId != m_state->ServiceConfigurationId ||
                                       !ValidName(manifest.ContainerName) || !containerHash ||
-                                      ToHex(*containerHash) != it->path().filename().string())
+                                      ToPathKey(*containerHash) != it->path().filename().string())
                                   {
                                       return LocalSaveError::CorruptData;
                                   }
@@ -949,8 +953,8 @@ LocalSaveError LocalSaveStore::ReadBlob(std::string_view container, std::string_
                                               return LocalSaveError::IoError;
                                           }
                                           const auto path = m_state->ProviderDirectory / L"Containers" /
-                                                            ToHex(*containerHash) / L"Blobs" /
-                                                            (ToHex(found->second.Hash) + ".blob");
+                                                            ToPathKey(*containerHash) / L"Blobs" /
+                                                            (ToPathKey(found->second.Hash) + ".blob");
                                           if (!ReadFileBytes(path, static_cast<size_t>(kMaximumUpdateBytes), bytes,
                                                              readError))
                                           {
