@@ -972,6 +972,37 @@ std::optional<std::vector<std::string>> LocalSaveStore::EnumerateContainers(Loca
     return containers;
 }
 
+LocalSaveError LocalSaveStore::GetRemainingQuota(uint64_t& bytes) const
+{
+    uint64_t remaining = 0;
+    const auto result = WithStoreLock(m_state->ProfileTitleDirectory,
+                                      [&]
+                                      {
+                                          const auto provider = EnsureProviderDirectory(*m_state);
+                                          if (provider != LocalSaveError::Success)
+                                          {
+                                              return provider;
+                                          }
+                                          uint64_t used = 0;
+                                          const auto usage = CalculateTitleUsage(m_state->ProfileTitleDirectory, used);
+                                          if (usage != LocalSaveError::Success)
+                                          {
+                                              return usage;
+                                          }
+                                          if (used > m_state->Bounds.MaximumTitleBytes)
+                                          {
+                                              return LocalSaveError::QuotaExceeded;
+                                          }
+                                          remaining = m_state->Bounds.MaximumTitleBytes - used;
+                                          return LocalSaveError::Success;
+                                      });
+    if (result == LocalSaveError::Success)
+    {
+        bytes = remaining;
+    }
+    return result;
+}
+
 std::optional<LocalSaveStore::Update> LocalSaveStore::BeginUpdate(std::string_view container,
                                                                   LocalSaveError& error) const
 {
