@@ -243,7 +243,7 @@ bool ParseManifest(std::span<const std::byte> bytes, Manifest& manifest)
         BlobRecord record{.Size = *size};
         for (size_t byte = 0; byte < record.Hash.size(); ++byte)
         {
-            record.Hash.at(byte) = std::to_integer<uint8_t>(hashBytes->at(byte));
+            record.Hash.at(byte) = std::to_integer<uint8_t>((*hashBytes)[byte]);
         }
         if (!parsed.Blobs.emplace(std::move(name), record).second)
         {
