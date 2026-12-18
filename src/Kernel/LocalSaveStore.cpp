@@ -624,6 +624,11 @@ LocalSaveError CommitUpdate(const std::shared_ptr<LocalSaveStore::State>& state,
                             uint64_t baseRevision,
                             const std::map<std::string, std::optional<std::vector<std::byte>>, std::less<>>& changes)
 {
+    const auto containerDigest = HashName(container);
+    if (!containerDigest)
+    {
+        return LocalSaveError::IoError;
+    }
     return WithStoreLock(state->ProfileTitleDirectory,
                          [&]
                          {
@@ -692,7 +697,7 @@ LocalSaveError CommitUpdate(const std::shared_ptr<LocalSaveStore::State>& state,
                              }
 
                              const auto directory = state->ProviderDirectory / L"Containers" /
-                                                    ToPathKey(*HashName(container));
+                                                    ToPathKey(*containerDigest);
                              for (const auto& change : changes)
                              {
                                  const auto& data = change.second;
@@ -700,13 +705,13 @@ LocalSaveError CommitUpdate(const std::shared_ptr<LocalSaveStore::State>& state,
                                  {
                                      continue;
                                  }
-                                 const auto digest = HashBytes(*data);
-                                 if (!digest)
+                                 const auto found = next.Blobs.find(change.first);
+                                 if (found == next.Blobs.end())
                                  {
                                      CleanupUnreferencedBlobs(directory, current);
-                                     return LocalSaveError::IoError;
+                                     return LocalSaveError::CorruptData;
                                  }
-                                 const auto saved = WriteContentBlob(directory, *digest, *data);
+                                 const auto saved = WriteContentBlob(directory, found->second.Hash, *data);
                                  if (saved != LocalSaveError::Success)
                                  {
                                      CleanupUnreferencedBlobs(directory, current);
