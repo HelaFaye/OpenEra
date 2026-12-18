@@ -53,6 +53,15 @@ TEST_CASE("The local save store creates containers and commits blobs atomically"
     CHECK(loaded == save);
     CHECK(store.ReadBlob("campaign", "meta.txt", loaded) == LocalSaveError::Success);
     CHECK(loaded == metadata);
+
+    // Zero-byte blobs have a valid SHA-256 and remain distinct from missing blobs.
+    auto emptyUpdate = store.BeginUpdate("campaign", error);
+    REQUIRE(error == LocalSaveError::Success);
+    REQUIRE(emptyUpdate.has_value());
+    CHECK(emptyUpdate->WriteBlob("empty.bin", {}) == LocalSaveError::Success);
+    CHECK(emptyUpdate->Submit() == LocalSaveError::Success);
+    CHECK(store.ReadBlob("campaign", "empty.bin", loaded) == LocalSaveError::Success);
+    CHECK(loaded.empty());
     CHECK(store.ReadBlob("campaign", "missing.bin", loaded) == LocalSaveError::NotFound);
 
     auto containers = store.EnumerateContainers(error);
