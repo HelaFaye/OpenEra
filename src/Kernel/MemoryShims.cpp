@@ -700,6 +700,59 @@ AllocationHooks TitleAllocationHooks() noexcept
             .Free = std::bit_cast<XMemFreeRoutine*>(routines.back())};
 }
 
+// Track the default allocator's returned addresses instead of trusting a header at an arbitrary
+// caller-supplied address. A title can pass sentinel values to XMemFreeDefault; reading just before
+// such a value can raise an access violation before the shim can report or ignore it.
+//
+// The invalid-free case was surfaced in HelaFaye/Belobug-HUD-Audit-Handoff PR #7 (GPL-3.0-or-later).
+// This registry is an OpenEra-native ownership check; no implementation code is copied.
+struct DefaultAllocations
+{
+    std::mutex Mutex;
+    std::map<uintptr_t, void*> Blocks;
+};
+
+DefaultAllocations& DefaultAllocationRegistry() noexcept
+{
+    static DefaultAllocations registry;
+    return registry;
+}
+
+bool RememberDefaultAllocation(PVOID address, void* block) noexcept
+{
+    try
+    {
+        auto& registry = DefaultAllocationRegistry();
+        const std::scoped_lock lock(registry.Mutex);
+        return registry.Blocks.emplace(std::bit_cast<uintptr_t>(address), block).second;
+    }
+    catch (...)
+    {
+        return false;
+    }
+}
+
+void* TakeDefaultAllocation(PVOID address) noexcept
+{
+    try
+    {
+        auto& registry = DefaultAllocationRegistry();
+        const std::scoped_lock lock(registry.Mutex);
+        const auto found = registry.Blocks.find(std::bit_cast<uintptr_t>(address));
+        if (found == registry.Blocks.end())
+        {
+            return nullptr;
+        }
+        void* const block = found->second;
+        registry.Blocks.erase(found);
+        return block;
+    }
+    catch (...)
+    {
+        return nullptr;
+    }
+}
+
 PVOID WINAPI XMemAllocDefaultShim(SIZE_T size, ULONG64 attributes) noexcept
 {
     if ((attributes & kXAlloc32BitAddress) != 0)
@@ -719,8 +772,13 @@ PVOID WINAPI XMemAllocDefaultShim(SIZE_T size, ULONG64 attributes) noexcept
     }
     // Aligned past the heap block's start, which is kept just below.
     const uint64_t user = (std::bit_cast<uint64_t>(block) + alignment) & ~(alignment - 1);
-    *std::bit_cast<void**>(user - sizeof(void*)) = block;
-    return std::bit_cast<PVOID>(user);
+    const PVOID address = std::bit_cast<PVOID>(user);
+    if (!RememberDefaultAllocation(address, block))
+    {
+        HeapFree(GetProcessHeap(), 0, block);
+        return nullptr;
+    }
+    return address;
 }
 
 VOID WINAPI XMemFreeDefaultShim(PVOID address, ULONG64 attributes) noexcept
@@ -734,7 +792,20 @@ VOID WINAPI XMemFreeDefaultShim(PVOID address, ULONG64 attributes) noexcept
         VirtualFree(address, 0, MEM_RELEASE);
         return;
     }
-    HeapFree(GetProcessHeap(), 0, *std::bit_cast<void**>(std::bit_cast<uint64_t>(address) - sizeof(void*)));
+    void* const block = TakeDefaultAllocation(address);
+    if (block == nullptr)
+    {
+        static std::atomic<bool> warned{false};
+        if (!warned.exchange(true))
+        {
+            Core::LogWarn("XMemFreeDefault: ignored an address not allocated by the default XMem allocator");
+        }
+        return;
+    }
+    if (!HeapFree(GetProcessHeap(), 0, block))
+    {
+        Core::LogWarn("XMemFreeDefault: HeapFree rejected a registered allocation");
+    }
 }
 
 PVOID WINAPI XMemAllocShim(SIZE_T size, ULONG64 attributes) noexcept
