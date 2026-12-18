@@ -91,7 +91,9 @@ std::optional<Digest> HashBytes(std::span<const std::byte> bytes)
         std::memcpy(input.data(), bytes.data(), bytes.size());
     }
     Digest hash{};
-    if (!BCRYPT_SUCCESS(BCryptHash(BCRYPT_SHA256_ALG_HANDLE, nullptr, 0, input.data(),
+    UCHAR emptyInput = 0;
+    UCHAR* const inputData = input.empty() ? &emptyInput : input.data();
+    if (!BCRYPT_SUCCESS(BCryptHash(BCRYPT_SHA256_ALG_HANDLE, nullptr, 0, inputData,
                                    static_cast<ULONG>(input.size()), hash.data(), static_cast<ULONG>(hash.size()))))
     {
         return std::nullopt;
@@ -592,7 +594,7 @@ LocalSaveError WriteContentBlob(const std::filesystem::path& containerDirectory,
         LocalSaveError readError = LocalSaveError::Success;
         if (!ReadFileBytes(path, LocalSaveStore::kMaximumUpdateBytes, previous, readError))
         {
-            return LocalSaveError::CorruptData;
+            return readError == LocalSaveError::NotFound ? LocalSaveError::CorruptData : readError;
         }
         if (previous.size() != bytes.size() || !std::ranges::equal(previous, bytes))
         {
@@ -952,7 +954,9 @@ LocalSaveError LocalSaveStore::ReadBlob(std::string_view container, std::string_
                                           if (!ReadFileBytes(path, static_cast<size_t>(kMaximumUpdateBytes), bytes,
                                                              readError))
                                           {
-                                              return LocalSaveError::CorruptData;
+                                              return readError == LocalSaveError::NotFound
+                                                         ? LocalSaveError::CorruptData
+                                                         : readError;
                                           }
                                           if (bytes.size() != found->second.Size)
                                           {
