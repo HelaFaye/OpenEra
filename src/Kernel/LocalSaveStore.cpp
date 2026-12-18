@@ -5,6 +5,7 @@
 #include <atomic>
 #include <bit>
 #include <cstring>
+#include <format>
 #include <limits>
 #include <mutex>
 #include <set>
@@ -223,7 +224,7 @@ bool ParseManifest(std::span<const std::byte> bytes, Manifest& manifest)
         const auto nameLength = reader.ReadU32();
         const auto size = reader.ReadU64();
         const auto hashBytes = reader.ReadBytes(32);
-        if (!nameLength || !size || !hashBytes)
+        if (!nameLength || !size || *size > LocalSaveStore::kMaximumUpdateBytes || !hashBytes)
         {
             return false;
         }
@@ -510,10 +511,17 @@ LocalSaveError CalculateTitleUsage(const std::filesystem::path& root, uint64_t& 
             const auto loaded = ReadManifestFile(containerIt->path() / L"manifest.bin", manifest);
             if (loaded != LocalSaveError::Success || !ValidName(manifest.ServiceConfigurationId) ||
                 !ValidName(manifest.ContainerName) ||
-                ToHex(*HashName(manifest.ServiceConfigurationId)) != scidIt->path().filename().string() ||
-                ToHex(*HashName(manifest.ContainerName)) != containerIt->path().filename().string())
+                false)
             {
                 return loaded == LocalSaveError::Success ? LocalSaveError::CorruptData : loaded;
+            }
+            const auto scidHash = HashName(manifest.ServiceConfigurationId);
+            const auto containerHash = HashName(manifest.ContainerName);
+            if (!scidHash || !containerHash ||
+                ToHex(*scidHash) != scidIt->path().filename().string() ||
+                ToHex(*containerHash) != containerIt->path().filename().string())
+            {
+                return LocalSaveError::CorruptData;
             }
             uint64_t containerBytes = 0;
             if (!ManifestBytes(manifest, containerBytes) ||
@@ -714,12 +722,11 @@ LocalSaveStore::LocalSaveStore(std::filesystem::path profileTitleDirectory, std:
     {
         throw std::runtime_error("could not hash local save-store SCID");
     }
-    m_state = std::make_shared<State>(State{.ProfileTitleDirectory = std::move(root),
-                                           .ProviderDirectory = m_state ? std::filesystem::path{} :
-                                                                          std::filesystem::path{},
-                                           .ServiceConfigurationId = std::string(serviceConfigurationId),
-                                           .Bounds = limits});
+    m_state = std::make_shared<State>();
+    m_state->ProfileTitleDirectory = std::move(root);
     m_state->ProviderDirectory = m_state->ProfileTitleDirectory / L"Scids" / ToHex(*scidHash);
+    m_state->ServiceConfigurationId = std::string(serviceConfigurationId);
+    m_state->Bounds = limits;
 }
 
 const std::filesystem::path& LocalSaveStore::ProviderDirectory() const noexcept
@@ -828,9 +835,10 @@ std::optional<std::vector<std::string>> LocalSaveStore::EnumerateContainers(Loca
                                   {
                                       return loaded;
                                   }
+                                  const auto containerHash = HashName(manifest.ContainerName);
                                   if (manifest.ServiceConfigurationId != m_state->ServiceConfigurationId ||
-                                      !ValidName(manifest.ContainerName) ||
-                                      ToHex(*HashName(manifest.ContainerName)) != it->path().filename().string())
+                                      !ValidName(manifest.ContainerName) || !containerHash ||
+                                      ToHex(*containerHash) != it->path().filename().string())
                                   {
                                       return LocalSaveError::CorruptData;
                                   }
@@ -906,8 +914,13 @@ LocalSaveError LocalSaveStore::ReadBlob(std::string_view container, std::string_
                                           }
                                           std::vector<std::byte> bytes;
                                           LocalSaveError readError = LocalSaveError::Success;
+                                          const auto containerHash = HashName(containerName);
+                                          if (!containerHash)
+                                          {
+                                              return LocalSaveError::IoError;
+                                          }
                                           const auto path = m_state->ProviderDirectory / L"Containers" /
-                                                            ToHex(*HashName(containerName)) / L"Blobs" /
+                                                            ToHex(*containerHash) / L"Blobs" /
                                                             (ToHex(found->second.Hash) + ".blob");
                                           if (!ReadFileBytes(path, static_cast<size_t>(kMaximumUpdateBytes), bytes,
                                                              readError))
