@@ -33,10 +33,12 @@ Microsoft's XUser conceptual documentation explicitly distinguishes the session-
 - An offline-only profile is reported as signed out of Xbox services. Do not use the network state as a substitute for XUser state.
 - `XUserGetId` must not return a made-up XUID. Until an authenticated identity provider exists, return a documented failure appropriate to the unsupported Xbox identity operation.
 - Do not fabricate a gamertag, age group, gamer picture, guest relationship, or Xbox privilege decision from a Windows account name. Unknown identity-dependent properties remain unavailable; privilege checks fail conservatively.
-- Only the documented silent-default-user path can be considered for a no-UI first phase of `XUserAddAsync`. Account-picker and other UI flows remain unsupported until OpenEra has an explicit UI implementation.
+- The documented `AddDefaultUserSilently` option means the system's existing default Xbox user who launched the game. It does **not** mean "select an OpenEra local profile". OpenEra must not silently substitute a local profile and claim stock GDK behavior.
+- The first milestone should therefore build and test the OpenEra-local profile/handle service separately from the exported GDK `XUserAddAsync` contract. If an opt-in local-only compatibility mode is later offered, document it as an intentional behavioral divergence and keep its local profile handle distinct from an authenticated Xbox user.
+- In strict GDK-compatibility mode, `XUserAddAsync(AddDefaultUserSilently)` must return the appropriate no-default-user failure when no real supported Xbox identity source exists. Account-picker and other UI flows remain unsupported until OpenEra has an explicit UI implementation and a real identity source.
 - `XUserAddAsync` and `XUserAddResult` must use the existing XAsync contract. Callbacks and change notifications must use XTaskQueue semantics rather than invoking title callbacks on arbitrary worker threads.
 
-The initial host profile selection mechanism should be explicit and deterministic (for example, an OpenEra profile setting or launch option). Do not silently equate the Windows login name, SID, or Microsoft account with an Xbox identity.
+The initial host profile selection mechanism should be explicit and deterministic (for example, an OpenEra profile setting or launch option). It selects only an OpenEra-local profile; it does not create, authenticate, or imply an Xbox account, XUID, Windows Microsoft account, or Xbox-services sign-in.
 
 ## XUser implementation stages
 
@@ -49,22 +51,27 @@ Every exported signature and status value must be written from public documentat
 
 ## XGameSave local-provider model
 
-The public XGameSave documentation describes a provider associated with a user and configuration ID, containers and blobs, explicit provider/container/update handles, and atomic updates. The provider manages a user/title save lock and may synchronize with a service. The local OpenEra provider will implement only the local storage portion.
+The documented `XGameSaveInitializeProvider` contract takes an Xbox Live `XUserHandle`, a service configuration ID (SCID), and a `syncOnDemand` choice. Microsoft also requires a title ID and SCID configured for the Xbox service. Consequently, an OpenEra-local profile is **not** a valid substitute for an authenticated Xbox Live user, and a local provider is **not** the same thing as the Xbox service-backed provider.
+
+The first implementation milestone should be a separate local save-store backend keyed by OpenEra's `LocalProfileId`, title identity, and validated SCID. Any later adapter that exposes the tracked `XGameSave* ` exports in local-only mode must be an explicit compatibility extension, not represented as exact GDK behavior. In particular, `syncOnDemand=true` cannot be honored locally and must fail with a documented/appropriate unsupported result. `syncOnDemand=false` may map to local-only storage only under that explicit extension; it must not claim that a service provider or cloud sync exists.
+
+The public XGameSave documentation describes containers and blobs, explicit provider/container/update handles, atomic updates, and user/title quotas. The local store adopts the safe local transaction properties without claiming the Xbox cloud-service semantics.
 
 Proposed namespace:
 
-`%LOCALAPPDATA%\\OpenEra\\Users\\<LocalProfileId>\\Saves\\<TitleIdentity>\\<ConfigurationIdHash>\\`
+`%LOCALAPPDATA%\\OpenEra\\Users\\<LocalProfileId>\\Saves\\<TitleIdentity>\\<ScidHash>\\`
 
 - `TitleIdentity` must be derived from validated title metadata, not an arbitrary path supplied by a title.
-- `ConfigurationIdHash` is a stable hash of the provider's configuration ID; the clear-text value may be retained in a validated manifest for diagnosis.
+- `ScidHash` is a stable hash of the validated service configuration ID; the clear-text SCID may be retained in a validated manifest for diagnosis. The SCID is namespace data only in local-only mode; it does not prove Xbox service registration or entitlement.
 - Container and blob names must be validated and encoded safely. Do not concatenate untrusted names into filesystem paths.
 - Provider, container, and update handles use validated registries so invalid or stale handles fail cleanly.
 - A provider lock is exclusive for the local profile/title/configuration namespace. It is a local process/filesystem lock, not a cloud or cross-device lock.
 - An update stages all blob writes/deletes. A commit publishes the complete container revision atomically; any failed validation, quota check, write, or replacement leaves the previous committed revision intact.
 - Keep a versioned manifest and content checksums. On load, reject malformed or inconsistent manifests and preserve recoverable prior data rather than treating partially written state as authoritative.
 - Enforce the documented 16 MiB maximum for an update and 256 MiB maximum per user/title, subject to the exact current GDK contract and any more restrictive host policy. `XGameSaveGetRemainingQuota` reports the actual remaining local quota.
-- Close provider handles on title suspend/termination and require reinitialization after resume, matching the documented provider lifecycle.
-- Do not claim cloud synchronization, sync conflict resolution, offline cloud-cache behavior, or cross-device locks. If a caller requests a sync behavior that cannot be represented locally, return a documented unsupported result rather than pretending it succeeded.
+- Close local-store session handles on title suspend/termination and require reinitialization after resume. This is OpenEra lifecycle behavior; it must not be described as proof of Xbox service-provider lifecycle compatibility.
+- Do not claim cloud synchronization, sync conflict resolution, offline cloud-cache behavior, service registration, or cross-device locks. If a caller requests sync behavior that cannot be represented locally, return an explicit unsupported result rather than pretending it succeeded.
+- The local store is OpenEra-private and is not interoperable with the Xbox PC `wgs` save namespace or existing Xbox-synchronized saves. Do not import or overwrite that namespace.
 
 The 13 calls currently tracked by OpenEra's compatibility matrix should be implemented as a coherent set: provider initialization (sync and async/result), provider close, remaining quota, container create/close/enumeration, update create/close/submit, blob write, and blob read. Keep any additional public XGameSave API outside this tracked set explicitly marked as unsupported until it is audited.
 
@@ -85,8 +92,8 @@ All tests use synthetic title metadata and generated save data. No retail packag
 
 ### XUser
 
-- Silent default-user path with and without an explicitly selected local profile.
-- UI-required options fail cleanly until an approved UI exists.
+- Strict GDK mode returns the no-default-user result when no authenticated Xbox identity source is available.
+- An opt-in local-only profile mode, if implemented, is tested separately and is explicitly marked as non-GDK behavior; UI-required options fail until an approved UI and identity provider exist.
 - Session local IDs are unique in a session, are shared by duplicated handles, and are not the persistent profile key.
 - Duplicated-handle close order, final close, invalid handles, stale handles, and double close.
 - Signed-out state for local-only profiles; no fabricated XUID, gamertag, age, picture, or Xbox service privilege.
@@ -102,7 +109,7 @@ All tests use synthetic title metadata and generated save data. No retail packag
 - Inject failures at staging, flush, and publication; verify the previous committed revision remains readable.
 - Reopen after process restart; recover from interrupted staging and malformed manifests without discarding the last good revision.
 - Concurrent process writers and provider close/reinitialization across simulated suspend/resume.
-- Assert no network access or cloud-sync success is reported by the local provider.
+- Assert no network access, Xbox account registration, WGS interoperability, or cloud-sync success is reported by the local provider.
 
 ## Public references
 
@@ -110,7 +117,10 @@ All tests use synthetic title metadata and generated save data. No retail packag
 - Microsoft Learn, [XUser API contents](https://learn.microsoft.com/en-us/gaming/gdk/docs/reference/system/xuser/xuser_members): public function surface.
 - Microsoft Learn, [XUserAddAsync](https://learn.microsoft.com/en-us/gaming/gdk/docs/reference/system/xuser/functions/xuseraddasync): silent default-user option and asynchronous result flow.
 - Microsoft Learn, [XUserGetLocalId](https://learn.microsoft.com/en-us/gaming/gdk/docs/reference/system/xuser/functions/xusergetlocalid): session-scoped identifier.
-- Microsoft Learn, [XUserGetId](https://learn.microsoft.com/en-us/gaming/gdk/docs/reference/system/xuser/functions/xusergetid): Xbox Services ID and consent requirements.
+- Microsoft Learn, [XUserGetId](https://learn.microsoft.com/en-us/gaming/gdk/docs/reference/system/xuser/functions/xusergetid): XUID retrieval and the UI-resolution error when required.
+- Microsoft Learn, [XUserAddOptions](https://learn.microsoft.com/en-us/gaming/gdk/docs/reference/system/xuser/enums/xuseraddoptions): `AddDefaultUserSilently` selects the system default user, not an arbitrary local profile.
+- Microsoft Learn, [XGameSaveInitializeProvider](https://learn.microsoft.com/en-us/gaming/gdk/docs/reference/system/xgamesave/functions/xgamesaveinitializeprovider): requires an Xbox Live user, SCID, and service-oriented provider initialization.
+- Microsoft Learn, [XUser state model](https://learn.microsoft.com/en-us/gaming/gdk/docs/features/common/user/player-identity-xuser): signed-in/signing-out/signed-out state is Xbox-services authentication state, not network state.
 - Microsoft Learn, [XGameSave overview](https://learn.microsoft.com/en-us/gaming/gdk/docs/features/common/game-save/xgamesave): provider lifecycle, container/blob model, quotas, and update semantics.
 - Microsoft Learn, [XGameSaveCreateUpdate](https://learn.microsoft.com/en-us/gaming/gdk/docs/reference/system/xgamesave/functions/xgamesavecreateupdate): transactional update design.
 - Microsoft Learn, [XGameSaveSubmitBlobWrite](https://learn.microsoft.com/en-us/gaming/gdk/docs/reference/system/xgamesave/functions/xgamesavesubmitblobwrite): blob write semantics and limits.
