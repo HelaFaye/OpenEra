@@ -262,3 +262,39 @@ TEST_CASE("VirtualAlloc succeeds for large pages and undocumented flags", "[memo
     CHECK(info.Protect == PAGE_READWRITE);
     CHECK(VirtualFree(odd, 0, MEM_RELEASE));
 }
+
+TEST_CASE("XMemFreeDefault ignores addresses it did not allocate", "[memory]")
+{
+    using XMemAllocDefault = PVOID WINAPI(SIZE_T, ULONG64);
+    using XMemFreeDefault = VOID WINAPI(PVOID, ULONG64);
+
+    ShimRegistry shims;
+    REQUIRE(OpenEra::Loader::RegisterLoaderShims(shims));
+    const auto allocResolved = shims.Resolve("xmem.dll", "XMemAllocDefault");
+    const auto freeResolved = shims.Resolve("xmem.dll", "XMemFreeDefault");
+    REQUIRE(allocResolved.has_value());
+    REQUIRE(freeResolved.has_value());
+    auto* const allocate = FromShimProc<XMemAllocDefault>(allocResolved->Export->Proc);
+    auto* const free = FromShimProc<XMemFreeDefault>(freeResolved->Export->Proc);
+
+    // A title may pass a sentinel or stale pointer. The shim must not read a
+    // presumed allocation header immediately before either address.
+    constexpr uintptr_t kMarker = 0x000F'FFFF'DEAD'BEEF;
+    constexpr uintptr_t kMisaligned = 0x0000'1234'5678'9ABF;
+    free(std::bit_cast<PVOID>(kMarker), 0);
+    free(std::bit_cast<PVOID>(kMisaligned), 0);
+    free(nullptr, 0);
+
+    // Allocations returned by the default allocator remain tracked and free
+    // normally, including requested alignment.
+    void* const ordinary = allocate(100, 0);
+    REQUIRE(ordinary != nullptr);
+    free(ordinary, 0);
+    free(ordinary, 0); // A repeated free is ignored, not passed to HeapFree.
+
+    constexpr ULONG64 kAlignment32 = ULONG64{5} << 24;
+    void* const aligned = allocate(257, kAlignment32);
+    REQUIRE(aligned != nullptr);
+    CHECK(std::bit_cast<uintptr_t>(aligned) % 32 == 0);
+    free(aligned, kAlignment32);
+}
