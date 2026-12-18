@@ -8,6 +8,7 @@
 #include <format>
 #include <limits>
 #include <mutex>
+#include <new>
 #include <set>
 #include <stdexcept>
 #include <system_error>
@@ -339,8 +340,13 @@ bool ReadFileBytes(const std::filesystem::path& path, size_t maximumBytes, std::
     }
 
     LARGE_INTEGER length{};
-    if (GetFileSizeEx(file, &length) == FALSE || length.QuadPart < 0 ||
-        static_cast<uint64_t>(length.QuadPart) > maximumBytes)
+    if (GetFileSizeEx(file, &length) == FALSE)
+    {
+        CloseHandle(file);
+        error = LocalSaveError::IoError;
+        return false;
+    }
+    if (length.QuadPart < 0 || static_cast<uint64_t>(length.QuadPart) > maximumBytes)
     {
         CloseHandle(file);
         error = LocalSaveError::CorruptData;
@@ -450,7 +456,13 @@ LocalSaveError LoadContainerManifest(const LocalSaveStore::State& state, std::st
     const auto result = ReadManifestFile(directory / L"manifest.bin", manifest);
     if (result != LocalSaveError::Success)
     {
-        return result;
+        if (result != LocalSaveError::NotFound)
+        {
+            return result;
+        }
+        std::error_code error;
+        return std::filesystem::exists(directory, error) ? LocalSaveError::CorruptData
+                                                         : (error ? LocalSaveError::IoError : LocalSaveError::NotFound);
     }
     if (manifest.ServiceConfigurationId != state.ServiceConfigurationId || manifest.ContainerName != container)
     {
