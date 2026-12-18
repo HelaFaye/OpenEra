@@ -29,8 +29,8 @@ Keep three identifiers distinct:
 Microsoft's XUser conceptual documentation explicitly distinguishes the session-scoped local ID from the Xbox Services ID. It also states that XUser state concerns Xbox-services sign-in, not network reachability. Accordingly:
 
 - A local OpenEra profile must have a persistent, randomly generated profile key. Its display label is local metadata, not proof of an Xbox gamertag.
-- Each game session assigns an opaque local ID to the selected profile. Duplicating a user handle preserves the same local ID; closing one handle must not invalidate remaining duplicates.
-- An offline-only profile is reported as signed out of Xbox services. Do not use the network state as a substitute for XUser state.
+- The local profile service may create an OpenEra-local session handle, but that handle is not automatically an Xbox `XUserHandle`. An opaque `XUserLocalId` is assigned only inside a deliberate XUser adapter; duplicated handles in that adapter preserve the same session ID.
+- In strict GDK mode, an offline OpenEra profile alone does not produce an Xbox user handle. If an opt-in local-only compatibility extension later exposes such a handle, its state must be `SignedOut` of Xbox services. Do not use network reachability as a substitute for XUser state.
 - `XUserGetId` must not return a made-up XUID. Until an authenticated identity provider exists, return a documented failure appropriate to the unsupported Xbox identity operation.
 - Do not fabricate a gamertag, age group, gamer picture, guest relationship, or Xbox privilege decision from a Windows account name. Unknown identity-dependent properties remain unavailable; privilege checks fail conservatively.
 - The documented `AddDefaultUserSilently` option means the system's existing default Xbox user who launched the game. It does **not** mean "select an OpenEra local profile". OpenEra must not silently substitute a local profile and claim stock GDK behavior.
@@ -42,10 +42,10 @@ The initial host profile selection mechanism should be explicit and deterministi
 
 ## XUser implementation stages
 
-1. **Profile and handle core.** Add a profile value object, per-session user table, opaque handle registry, reference counting, and stale/double-close validation. Separate stable profile identity from session-local ID generation.
-2. **Local, non-identity-dependent calls.** Implement the documented local ID, handle duplication/close, default-user add/result, state, and guest-state behavior where the public contract can be honored exactly.
-3. **Identity-dependent calls.** Leave XUID, gamertag, age, picture, account-picker UI, and Xbox privilege/service behavior unavailable unless a public contract and a real source of the required data exist. Never return invented account data to improve a compatibility percentage.
-4. **Notifications.** Implement registration tokens, callback queue selection, unregister/wait semantics, and tests for registration lifetime and callback ordering. Emit only real local profile/session changes.
+1. **OpenEra-local profile core.** Add a profile value object, persistent profile key, explicit selection, and filesystem-safe profile metadata. This service is not an Xbox identity API.
+2. **Strict XUser adapter.** Implement the documented XUser signatures only when a supported source can provide an actual Xbox user. Enforce handle reference counting, session-scoped local IDs, and stale/double-close validation. A silent default-user request with no real default Xbox user returns the documented no-default-user failure.
+3. **Optional local-only XUser extension.** Consider this only as an explicit non-GDK compatibility mode. Its handles must be distinguishable from authenticated Xbox users; state is signed out, XUID/gamertag/age/picture and Xbox privileges are unavailable, and titles requiring those properties remain incompatible.
+4. **Notifications.** Implement registration tokens, callback queue selection, unregister/wait semantics, and tests for registration lifetime and callback ordering. Emit only real local profile/session changes; do not synthesize Xbox sign-in or account-change events.
 
 Every exported signature and status value must be written from public documentation; add ABI packing/size assertions and tests before registering the export. No GDK header may be included.
 
@@ -53,7 +53,7 @@ Every exported signature and status value must be written from public documentat
 
 The documented `XGameSaveInitializeProvider` contract takes an Xbox Live `XUserHandle`, a service configuration ID (SCID), and a `syncOnDemand` choice. Microsoft also requires a title ID and SCID configured for the Xbox service. Consequently, an OpenEra-local profile is **not** a valid substitute for an authenticated Xbox Live user, and a local provider is **not** the same thing as the Xbox service-backed provider.
 
-The first implementation milestone should be a separate local save-store backend keyed by OpenEra's `LocalProfileId`, title identity, and validated SCID. Any later adapter that exposes the tracked `XGameSave* ` exports in local-only mode must be an explicit compatibility extension, not represented as exact GDK behavior. In particular, `syncOnDemand=true` cannot be honored locally and must fail with a documented/appropriate unsupported result. `syncOnDemand=false` may map to local-only storage only under that explicit extension; it must not claim that a service provider or cloud sync exists.
+The first implementation milestone should be a separate local save-store backend keyed by OpenEra's `LocalProfileId`, title identity, and validated SCID. Any later adapter that exposes the tracked `XGameSave*` exports in local-only mode must be an explicit compatibility extension, not represented as exact GDK behavior. In particular, `syncOnDemand=true` cannot be honored locally and must fail with a documented/appropriate unsupported result. `syncOnDemand=false` may map to local-only storage only under that explicit extension; it must not claim that a service provider or cloud sync exists.
 
 The public XGameSave documentation describes containers and blobs, explicit provider/container/update handles, atomic updates, and user/title quotas. The local store adopts the safe local transaction properties without claiming the Xbox cloud-service semantics.
 
