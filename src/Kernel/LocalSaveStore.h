@@ -97,6 +97,7 @@ public:
     [[nodiscard]] LocalSaveError CreateContainer(std::string_view name);
     [[nodiscard]] LocalSaveError DeleteContainer(std::string_view name);
     [[nodiscard]] std::optional<std::vector<std::string>> EnumerateContainers(LocalSaveError& error) const;
+    [[nodiscard]] LocalSaveError GetRemainingQuota(uint64_t& bytes) const;
     [[nodiscard]] std::optional<Update> BeginUpdate(std::string_view container, LocalSaveError& error) const;
     [[nodiscard]] LocalSaveError ReadBlob(std::string_view container, std::string_view name,
                                           std::vector<std::byte>& data) const;
