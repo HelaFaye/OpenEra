@@ -462,13 +462,13 @@ LocalSaveError LoadContainerManifest(const LocalSaveStore::State& state, std::st
 bool ManifestBytes(const Manifest& manifest, uint64_t& total) noexcept
 {
     total = 0;
-    for (const auto& [name, blob] : manifest.Blobs)
+    for (const auto& entry : manifest.Blobs)
     {
-        if (blob.Size > std::numeric_limits<uint64_t>::max() - total)
+        if (entry.second.Size > std::numeric_limits<uint64_t>::max() - total)
         {
             return false;
         }
-        total += blob.Size;
+        total += entry.second.Size;
     }
     return true;
 }
@@ -545,9 +545,9 @@ void CleanupUnreferencedBlobs(const std::filesystem::path& containerDirectory, c
     {
         const auto directory = containerDirectory / L"Blobs";
         std::set<std::wstring> live;
-        for (const auto& [name, record] : manifest.Blobs)
+        for (const auto& entry : manifest.Blobs)
         {
-            live.insert(std::filesystem::path(ToHex(record.Hash) + ".blob").native());
+            live.insert(std::filesystem::path(ToHex(entry.second.Hash) + ".blob").native());
         }
         std::error_code error;
         for (std::filesystem::directory_iterator it(directory, error), end; !error && it != end; it.increment(error))
@@ -675,8 +675,9 @@ LocalSaveError CommitUpdate(const std::shared_ptr<LocalSaveStore::State>& state,
 
                              const auto directory = state->ProviderDirectory / L"Containers" /
                                                     ToHex(*HashName(container));
-                             for (const auto& [name, data] : changes)
+                             for (const auto& change : changes)
                              {
+                                 const auto& data = change.second;
                                  if (!data)
                                  {
                                      continue;
