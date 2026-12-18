@@ -112,14 +112,14 @@ std::optional<Digest> HashName(std::string_view name)
 // and blob collisions are rejected by comparing the stored bytes.
 std::string ToPathKey(const Digest& digest)
 {
-    constexpr char kHex[] = "0123456789abcdef";
+    constexpr std::string_view kHex = "0123456789abcdef";
     std::string text;
     text.reserve(32);
     for (size_t index = 0; index < 16; ++index)
     {
         const uint8_t value = digest.at(index);
-        text.push_back(kHex[value >> 4]);
-        text.push_back(kHex[value & 0x0F]);
+        text.push_back(kHex.at(value >> 4));
+        text.push_back(kHex.at(value & 0x0F));
     }
     return text;
 }
@@ -242,10 +242,7 @@ bool ParseManifest(std::span<const std::byte> bytes, Manifest& manifest)
             return false;
         }
         BlobRecord record{.Size = *size};
-        for (size_t byte = 0; byte < record.Hash.size(); ++byte)
-        {
-            record.Hash.at(byte) = std::to_integer<uint8_t>((*hashBytes)[byte]);
-        }
+        std::memcpy(record.Hash.data(), hashBytes->data(), record.Hash.size());
         if (!parsed.Blobs.emplace(std::move(name), record).second)
         {
             return false;
