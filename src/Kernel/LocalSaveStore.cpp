@@ -162,7 +162,9 @@ bool ReadText(OpenEra::Core::ByteReader& reader, uint32_t length, std::string& t
     return ValidName(text);
 }
 
-bool SerializeManifest(const Manifest& manifest, std::vector<std::byte>& bytes)
+// Names are validated to <=128 bytes and the blob count to <=16,384 before
+// converting their lengths to the fixed-width fields in the on-disk format.
+[[gsl::suppress("type.1")]] bool SerializeManifest(const Manifest& manifest, std::vector<std::byte>& bytes)
 {
     if (!ValidName(manifest.ServiceConfigurationId) || !ValidName(manifest.ContainerName) ||
         manifest.Blobs.size() > kMaximumBlobsPerContainer)
