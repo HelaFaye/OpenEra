@@ -211,6 +211,28 @@ TEST_CASE("A later commit recovers orphaned staged blobs without losing committe
     CHECK(loaded == Bytes("new revision"));
 }
 
+TEST_CASE("A mismatched SCID identity marker cannot reuse an existing provider directory", "[kernel][saves]")
+{
+    const TempFolder folder("LocalSaveProviderIdentity");
+    const auto root = folder.Path() / "profile" / "title";
+    LocalSaveStore original(root, "service-config-a");
+    REQUIRE(original.CreateContainer("slot") == LocalSaveError::Success);
+
+    std::ofstream(root / "Scids" / "provider-marker-placeholder", std::ios::binary);
+    const auto marker = original.ProviderDirectory() / "provider.bin";
+    {
+        std::ofstream stream(marker, std::ios::binary | std::ios::trunc);
+        stream << "not a provider identity";
+        REQUIRE(stream.good());
+    }
+
+    LocalSaveStore other(root, "service-config-b");
+    CHECK(other.CreateContainer("other-slot") == LocalSaveError::CorruptData);
+    LocalSaveError error = LocalSaveError::Success;
+    CHECK_FALSE(other.BeginUpdate("other-slot", error).has_value());
+    CHECK(error == LocalSaveError::CorruptData);
+}
+
 TEST_CASE("The local save store detects modified content instead of returning it", "[kernel][saves]")
 {
     const TempFolder folder("LocalSaveCorruption");
