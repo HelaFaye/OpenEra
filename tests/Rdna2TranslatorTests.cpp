@@ -126,6 +126,23 @@ TEST_CASE("Compute shaders share LDS and wait at barriers", "[graphics][shaders]
     CHECK(hlsl.Source.find("GroupMemoryBarrierWithGroupSync") != std::string::npos);
 }
 
+TEST_CASE("Legacy LDS reverse-subtract increment and decrement return old values", "[graphics][shaders][rdna2]")
+{
+    Program program;
+    program.Ds("ds_rsub_u32", 3, V(1), V(2), 0, 4)
+        .Ds("ds_inc_u32", 4, V(1), V(5), 0, 8)
+        .Ds("ds_dec_u32", 5, V(1), V(6), 0, 12);
+    const auto hlsl = Translate(Ended(program), ShaderStage::Compute, {8, 1, 1});
+
+    CHECK(hlsl.Source.find("(v2 - seen)") != std::string::npos);
+    CHECK(hlsl.Source.find("(seen >= v5 ? 0u : seen + 1u)") != std::string::npos);
+    CHECK(hlsl.Source.find("((seen == 0u || seen > v6) ? v6 : seen - 1u)") != std::string::npos);
+    CHECK(hlsl.Source.find("InterlockedCompareExchange") != std::string::npos);
+    CHECK(hlsl.Source.find("v3 = (act) ? (o) : v3;") != std::string::npos);
+    CHECK(hlsl.Source.find("v4 = (act) ? (o) : v4;") != std::string::npos);
+    CHECK(hlsl.Source.find("v5 = (act) ? (o) : v5;") != std::string::npos);
+}
+
 TEST_CASE("Vertex and pixel interfaces translate", "[graphics][shaders][rdna2]")
 {
     const auto vertex = Translate(FullScreenVertexShader(), ShaderStage::Vertex);
