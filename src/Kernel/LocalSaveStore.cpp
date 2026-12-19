@@ -643,7 +643,7 @@ LocalSaveError CalculateTitleUsage(const std::filesystem::path& root, uint64_t& 
     return error ? LocalSaveError::IoError : LocalSaveError::Success;
 }
 
-void CleanupUnreferencedBlobs(const std::filesystem::path& containerDirectory, const Manifest& manifest) noexcept
+void CleanupUnreferencedBlobs(const std::filesystem::path& containerDirectory, const Manifest& manifest)
 {
     try
     {
