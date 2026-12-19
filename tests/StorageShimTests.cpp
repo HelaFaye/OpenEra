@@ -151,11 +151,10 @@ public:
 
         // SourceType=MEMORY, Capacity=4, default priority, no optional name.
         const std::array<uint64_t, 4> description{1, 4, 0, 1};
-        REQUIRE(Invoke(m_factory, 10, std::bit_cast<uint64_t>(description.data()),
-                       std::bit_cast<uint64_t>(&iid), std::bit_cast<uint64_t>(&m_queue)) == 0);
+        REQUIRE(Invoke(m_factory, 10, std::bit_cast<uint64_t>(description.data()), std::bit_cast<uint64_t>(&iid),
+                       std::bit_cast<uint64_t>(&m_queue)) == 0);
         REQUIRE(m_queue != nullptr);
-        REQUIRE(Invoke(m_factory, 5, 1, 0, std::bit_cast<uint64_t>(&iid),
-                       std::bit_cast<uint64_t>(&m_status)) == 0);
+        REQUIRE(Invoke(m_factory, 5, 1, 0, std::bit_cast<uint64_t>(&iid), std::bit_cast<uint64_t>(&m_status)) == 0);
         REQUIRE(m_status != nullptr);
     }
 
@@ -244,11 +243,11 @@ TEST_CASE("DirectStorage raw physical-page requests complete through the registe
 TEST_CASE("DirectStorage zlib physical-page requests complete through the registered queue shim",
           "[storage][physical][shim]")
 {
-    constexpr std::array kCompressed = {
-        std::byte{0x78}, std::byte{0x9C}, std::byte{0xCB}, std::byte{0x48}, std::byte{0xCD},
-        std::byte{0xC9}, std::byte{0xC9}, std::byte{0x07}, std::byte{0x00}, std::byte{0x06},
-        std::byte{0x2C}, std::byte{0x02}, std::byte{0x15}};
-    constexpr std::array kExpected = {
-        std::byte{0x68}, std::byte{0x65}, std::byte{0x6C}, std::byte{0x6C}, std::byte{0x6F}};
+    constexpr std::array kCompressed = {std::byte{0x78}, std::byte{0x9C}, std::byte{0xCB}, std::byte{0x48},
+                                        std::byte{0xCD}, std::byte{0xC9}, std::byte{0xC9}, std::byte{0x07},
+                                        std::byte{0x00}, std::byte{0x06}, std::byte{0x2C}, std::byte{0x02},
+                                        std::byte{0x15}};
+    constexpr std::array kExpected = {std::byte{0x68}, std::byte{0x65}, std::byte{0x6C}, std::byte{0x6C},
+                                      std::byte{0x6F}};
     CheckPhysicalPageRequest(kCompressed, kExpected, true, 13, 5);
 }
