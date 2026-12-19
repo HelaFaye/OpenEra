@@ -26,7 +26,8 @@ constexpr uint64_t kZlib = 1;
 constexpr uint64_t kPageDestination = uint64_t{1} << 21;
 constexpr uint64_t kMemorySource = uint64_t{1} << 22;
 constexpr size_t kRecordedSlots = 64;
-constexpr uint64_t kPageBytes = PhysicalMemory::kPageBytes;
+constexpr size_t kPageBytes = 0x1'0000;
+constexpr uint16_t kDestinationOffset = 0xFFFD;
 
 using Method = uint64_t (*)(void*, uint64_t, uint64_t, uint64_t, uint64_t) noexcept;
 using GetFactoryFunction = HRESULT WINAPI(const GUID*, void**);
@@ -193,7 +194,8 @@ private:
     void* m_status = nullptr;
 };
 
-void CheckPhysicalPageRequest(std::span<const std::byte> source, std::span<const std::byte> expected, bool zlib)
+void CheckPhysicalPageRequest(std::span<const std::byte> source, std::span<const std::byte> expected, bool zlib,
+                              uint32_t sourceSize, uint32_t destinationSize)
 {
     if (!PhysicalMemory::Supported())
     {
@@ -204,27 +206,28 @@ void CheckPhysicalPageRequest(std::span<const std::byte> source, std::span<const
     REQUIRE(pages.Allocated() == pages.Numbers().size());
 
     auto* const initial = static_cast<std::byte*>(pages.Map());
-    std::memset(initial, 0xA5, static_cast<size_t>(pages.Numbers().size() * kPageBytes));
+    std::memset(initial, 0xA5, pages.Numbers().size() * kPageBytes);
     REQUIRE(pages.ReleaseView());
 
     QueueFixture queue;
     StorageRequest request{};
     request.Options = kMemorySource | kPageDestination | (zlib ? kZlib : 0);
     request.Destination = std::bit_cast<uint64_t>(pages.Numbers().data());
-    request.DestinationPageOffset = static_cast<uint16_t>(kPageBytes - 3);
-    request.DestinationSize = static_cast<uint32_t>(expected.size());
+    request.DestinationPageOffset = kDestinationOffset;
+    request.DestinationSize = destinationSize;
     request.Source = std::bit_cast<uint64_t>(source.data());
-    request.SourceSize = static_cast<uint32_t>(source.size());
+    request.SourceSize = sourceSize;
     queue.SubmitAndWait(request);
 
     const auto* const written = static_cast<const std::byte*>(pages.Map());
-    const size_t offset = static_cast<size_t>(kPageBytes - 3);
-    CHECK(written[offset - 1] == std::byte{0xA5});
+    const std::span<const std::byte> writtenBytes(written, pages.Numbers().size() * kPageBytes);
+    const size_t offset = kDestinationOffset;
+    CHECK(writtenBytes.subspan(offset - 1).front() == std::byte{0xA5});
     for (size_t index = 0; index < expected.size(); ++index)
     {
-        CHECK(written[offset + index] == expected[index]);
+        CHECK(writtenBytes.subspan(offset + index).front() == expected.subspan(index).front());
     }
-    CHECK(written[offset + expected.size()] == std::byte{0xA5});
+    CHECK(writtenBytes.subspan(offset + expected.size()).front() == std::byte{0xA5});
     REQUIRE(pages.ReleaseView());
     CHECK(pages.Free());
 }
@@ -235,7 +238,7 @@ TEST_CASE("DirectStorage raw physical-page requests complete through the registe
 {
     constexpr std::array source = {std::byte{0x10}, std::byte{0x11}, std::byte{0x12}, std::byte{0x13},
                                    std::byte{0x14}, std::byte{0x15}, std::byte{0x16}, std::byte{0x17}};
-    CheckPhysicalPageRequest(source, source, false);
+    CheckPhysicalPageRequest(source, source, false, 8, 8);
 }
 
 TEST_CASE("DirectStorage zlib physical-page requests complete through the registered queue shim",
@@ -247,5 +250,5 @@ TEST_CASE("DirectStorage zlib physical-page requests complete through the regist
         std::byte{0x2C}, std::byte{0x02}, std::byte{0x15}};
     constexpr std::array expected = {
         std::byte{0x68}, std::byte{0x65}, std::byte{0x6C}, std::byte{0x6C}, std::byte{0x6F}};
-    CheckPhysicalPageRequest(compressed, expected, true);
+    CheckPhysicalPageRequest(compressed, expected, true, 13, 5);
 }
