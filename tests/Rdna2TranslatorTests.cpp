@@ -126,6 +126,30 @@ TEST_CASE("Compute shaders share LDS and wait at barriers", "[graphics][shaders]
     CHECK(hlsl.Source.find("GroupMemoryBarrierWithGroupSync") != std::string::npos);
 }
 
+TEST_CASE("Narrow LDS reads extend and mask byte and halfword results", "[graphics][shaders][rdna2]")
+{
+    Program program;
+    program.Ds("ds_read_u8", 1, V(2), 0, 0, 1)
+        .Ds("ds_read_i8", 2, V(2), 0, 0, 2)
+        .Ds("ds_read_u16", 3, V(2), 0, 0, 4)
+        .Ds("ds_read_i16", 4, V(2), 0, 0, 6)
+        .Ds("ds_read_u8_d16", 5, V(2), 0, 0, 0)
+        .Ds("ds_read_i8_d16", 6, V(2), 0, 0, 1)
+        .Ds("ds_read_u16_d16", 7, V(2), 0, 0, 2)
+        .Ds("ds_read_u8_d16_hi", 8, V(2), 0, 0, 3)
+        .Ds("ds_read_i8_d16_hi", 9, V(2), 0, 0, 0)
+        .Ds("ds_read_u16_d16_hi", 10, V(2), 0, 0, 2);
+    const auto hlsl = Translate(Ended(program), ShaderStage::Compute, {8, 1, 1});
+
+    CHECK(hlsl.Source.find("uint(int(") != std::string::npos);
+    CHECK(hlsl.Source.find("0xFFu") != std::string::npos);
+    CHECK(hlsl.Source.find("0xFFFFu") != std::string::npos);
+    CHECK(hlsl.Source.find("0xFFFF0000u") != std::string::npos);
+    CHECK(hlsl.Source.find("<< 16u") != std::string::npos);
+    CHECK(hlsl.Source.find("v5 & 0xFFFF0000u") != std::string::npos);
+    CHECK(hlsl.Source.find("v8 & 0xFFFFu") != std::string::npos);
+}
+
 TEST_CASE("Vertex and pixel interfaces translate", "[graphics][shaders][rdna2]")
 {
     const auto vertex = Translate(FullScreenVertexShader(), ShaderStage::Vertex);
