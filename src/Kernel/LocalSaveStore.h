@@ -62,8 +62,8 @@ public:
 
         Update(const Update&) = delete;
         Update& operator=(const Update&) = delete;
-        Update(Update&&);
-        Update& operator=(Update&&) noexcept;
+        Update(Update&& other) noexcept;
+        Update& operator=(Update&& other) noexcept;
 
         // A blob can be written or deleted at most once per update.
         [[nodiscard]] LocalSaveError WriteBlob(std::string_view name, std::span<const std::byte> data);
@@ -81,15 +81,17 @@ public:
         std::string m_container;
         uint64_t m_baseRevision = 0;
         uint64_t m_writtenBytes = 0;
-        std::map<std::string, std::optional<std::vector<std::byte>>, std::less<>> m_changes;
+        using ChangeMap = std::map<std::string, std::optional<std::vector<std::byte>>, std::less<>>;
+        std::unique_ptr<ChangeMap> m_changes;
         bool m_active = false;
     };
 
     // The SCID is used only to isolate local namespaces. It does not assert that
     // the SCID is registered with Xbox services. Limits may be lowered for tests
     // or host policy, but cannot exceed the documented defaults.
-    LocalSaveStore(std::filesystem::path profileTitleDirectory, std::string_view serviceConfigurationId);
-    LocalSaveStore(std::filesystem::path profileTitleDirectory, std::string_view serviceConfigurationId, Limits limits);
+    LocalSaveStore(const std::filesystem::path& profileTitleDirectory, std::string_view serviceConfigurationId);
+    LocalSaveStore(const std::filesystem::path& profileTitleDirectory, std::string_view serviceConfigurationId,
+                   Limits limits);
 
     [[nodiscard]] const std::filesystem::path& ProviderDirectory() const noexcept;
     [[nodiscard]] Limits GetLimits() const noexcept;
