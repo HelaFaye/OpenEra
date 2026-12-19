@@ -173,7 +173,7 @@ bool ReadText(OpenEra::Core::ByteReader& reader, uint32_t length, std::string& t
     }
     bytes.clear();
     bytes.reserve(32 + manifest.ServiceConfigurationId.size() + manifest.ContainerName.size() +
-                  manifest.Blobs.size() * 80);
+                  (manifest.Blobs.size() * 80));
     AppendText(bytes, kManifestMagic);
     AppendU32(bytes, kManifestVersion);
     AppendU64(bytes, manifest.Revision);
@@ -323,12 +323,12 @@ LocalSaveError WithStoreLock(const std::filesystem::path& root, Function&& funct
         {
             return LocalSaveError::IoError;
         }
-        StoreFileLock fileLock(root);
+        const StoreFileLock fileLock(root);
         if (!fileLock.Acquired())
         {
             return LocalSaveError::IoError;
         }
-        return function();
+        return std::forward<Function>(function)();
     }
     catch (const std::bad_alloc&)
     {
@@ -367,7 +367,7 @@ bool ReadFileBytes(const std::filesystem::path& path, size_t maximumBytes, std::
         return false;
     }
     static_assert(sizeof(size_t) == sizeof(length.QuadPart));
-    const size_t fileBytes = std::bit_cast<size_t>(length.QuadPart);
+    const auto fileBytes = std::bit_cast<size_t>(length.QuadPart);
     if (fileBytes > maximumBytes)
     {
         CloseHandle(file);
@@ -551,8 +551,12 @@ LocalSaveError LoadContainerManifest(const LocalSaveStore::State& state, std::st
             return result;
         }
         std::error_code error;
-        return std::filesystem::exists(directory, error) ? LocalSaveError::CorruptData
-                                                         : (error ? LocalSaveError::IoError : LocalSaveError::NotFound);
+        const bool directoryExists = std::filesystem::exists(directory, error);
+        if (error)
+        {
+            return LocalSaveError::IoError;
+        }
+        return directoryExists ? LocalSaveError::CorruptData : LocalSaveError::NotFound;
     }
     if (manifest.ServiceConfigurationId != state.ServiceConfigurationId || manifest.ContainerName != container)
     {
@@ -604,7 +608,6 @@ LocalSaveError CalculateTitleUsage(const std::filesystem::path& root, uint64_t& 
             if (error)
             {
                 return LocalSaveError::IoError;
-
             }
             continue;
         }
@@ -668,9 +671,15 @@ void CleanupUnreferencedBlobs(const std::filesystem::path& containerDirectory, c
             }
         }
     }
+    catch (const std::exception& exception)
+    {
+        OutputDebugStringA("OpenEra local save cleanup failed: ");
+        OutputDebugStringA(exception.what());
+        OutputDebugStringA("\n");
+    }
     catch (...)
     {
-        // Cleanup is best effort; the committed manifest remains authoritative.
+        OutputDebugStringA("OpenEra local save cleanup failed with an unknown exception.\n");
     }
 }
 
@@ -822,20 +831,21 @@ LocalSaveError CommitUpdate(const std::shared_ptr<LocalSaveStore::State>& state,
 }
 } // namespace
 
-LocalSaveStore::LocalSaveStore(std::filesystem::path profileTitleDirectory, std::string_view serviceConfigurationId)
-    : LocalSaveStore(std::move(profileTitleDirectory), serviceConfigurationId, Limits{})
+LocalSaveStore::LocalSaveStore(const std::filesystem::path& profileTitleDirectory,
+                               std::string_view serviceConfigurationId)
+    : LocalSaveStore(profileTitleDirectory, serviceConfigurationId, Limits{})
 {
 }
 
-LocalSaveStore::LocalSaveStore(std::filesystem::path profileTitleDirectory, std::string_view serviceConfigurationId,
-                               Limits limits)
+LocalSaveStore::LocalSaveStore(const std::filesystem::path& profileTitleDirectory,
+                               std::string_view serviceConfigurationId, Limits limits)
 {
     if (!ValidName(serviceConfigurationId) || limits.MaximumUpdateBytes == 0 || limits.MaximumTitleBytes == 0 ||
         limits.MaximumUpdateBytes > kMaximumUpdateBytes || limits.MaximumTitleBytes > kMaximumTitleBytes)
     {
         throw std::invalid_argument("invalid local save-store SCID or limits");
     }
-    auto root = std::filesystem::absolute(std::move(profileTitleDirectory)).lexically_normal();
+    auto root = std::filesystem::absolute(profileTitleDirectory).lexically_normal();
     const auto scidHash = HashName(serviceConfigurationId);
     if (!scidHash)
     {
@@ -899,10 +909,12 @@ LocalSaveError LocalSaveStore::CreateContainer(std::string_view name)
                              {
                                  return LocalSaveError::IoError;
                              }
-                             Manifest empty{.Revision = 0,
-                                            .ServiceConfigurationId = m_state->ServiceConfigurationId,
-                                            .ContainerName = container,
-                                            .Blobs = {}};
+                             const Manifest empty{
+                                 .Revision = 0,
+                                 .ServiceConfigurationId = m_state->ServiceConfigurationId,
+                                 .ContainerName = container,
+                                 .Blobs = {},
+                             };
                              const auto saved = SaveManifest(directory, empty);
                              if (saved != LocalSaveError::Success)
                              {
@@ -1118,6 +1130,7 @@ LocalSaveStore::Update::Update(std::shared_ptr<State> state, std::string contain
     : m_state(std::move(state))
     , m_container(std::move(container))
     , m_baseRevision(revision)
+    , m_changes(std::make_unique<ChangeMap>())
     , m_active(true)
 {
 }
@@ -1127,7 +1140,7 @@ LocalSaveStore::Update::~Update()
     Abort();
 }
 
-LocalSaveStore::Update::Update(Update&& other)
+LocalSaveStore::Update::Update(Update&& other) noexcept
     : m_state(std::move(other.m_state))
     , m_container(std::move(other.m_container))
     , m_baseRevision(other.m_baseRevision)
@@ -1154,7 +1167,7 @@ LocalSaveStore::Update& LocalSaveStore::Update::operator=(Update&& other) noexce
 
 LocalSaveError LocalSaveStore::Update::WriteBlob(std::string_view name, std::span<const std::byte> data)
 {
-    if (!m_active || m_state == nullptr)
+    if (!m_active || m_state == nullptr || m_changes == nullptr)
     {
         return LocalSaveError::InvalidState;
     }
@@ -1162,7 +1175,7 @@ LocalSaveError LocalSaveStore::Update::WriteBlob(std::string_view name, std::spa
     {
         return LocalSaveError::InvalidName;
     }
-    if (m_changes.contains(name))
+    if (m_changes->contains(name))
     {
         return LocalSaveError::DuplicateBlob;
     }
@@ -1171,14 +1184,14 @@ LocalSaveError LocalSaveStore::Update::WriteBlob(std::string_view name, std::spa
         return LocalSaveError::UpdateTooLarge;
     }
     std::vector<std::byte> copy(data.begin(), data.end());
-    m_changes.emplace(std::string(name), std::move(copy));
+    m_changes->emplace(std::string(name), std::move(copy));
     m_writtenBytes += data.size();
     return LocalSaveError::Success;
 }
 
 LocalSaveError LocalSaveStore::Update::DeleteBlob(std::string_view name)
 {
-    if (!m_active || m_state == nullptr)
+    if (!m_active || m_state == nullptr || m_changes == nullptr)
     {
         return LocalSaveError::InvalidState;
     }
@@ -1186,7 +1199,7 @@ LocalSaveError LocalSaveStore::Update::DeleteBlob(std::string_view name)
     {
         return LocalSaveError::InvalidName;
     }
-    if (!m_changes.emplace(std::string(name), std::nullopt).second)
+    if (!m_changes->emplace(std::string(name), std::nullopt).second)
     {
         return LocalSaveError::DuplicateBlob;
     }
@@ -1199,18 +1212,25 @@ LocalSaveError LocalSaveStore::Update::Submit()
     {
         return LocalSaveError::InvalidState;
     }
-    const auto result = CommitUpdate(m_state, m_container, m_baseRevision, m_changes);
+    const auto result = CommitUpdate(m_state, m_container, m_baseRevision, *m_changes);
     if (result == LocalSaveError::Success)
     {
         m_active = false;
-        m_changes.clear();
+        if (m_changes != nullptr)
+        {
+            m_changes->clear();
+        }
     }
     return result;
 }
 
 void LocalSaveStore::Update::Abort() noexcept
 {
-    m_changes.clear();
+    if (m_changes != nullptr)
+    {
+        m_changes->clear();
+    }
+    m_changes.reset();
     m_state.reset();
     m_active = false;
 }
