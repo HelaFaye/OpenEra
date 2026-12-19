@@ -77,3 +77,12 @@ A fresh update to this pull request is required to emit a new `pull_request` syn
 - The reverse-subtract/increment/decrement case expected destination writes on the base LDS opcodes as well as the RTN forms. The GFX10 operand correction establishes that only `*_rtn_*` variants carry VDST; the test now asserts that base forms do not write a destination and that RTN forms do. Reverse-subtract output is parenthesized explicitly.
 - The exact-head OpenEra run [#50514988525](https://github.com/HelaFaye/OpenEra/actions/runs/50514988525) failed its formatting gate before clang-tidy ran. The reported formatting violations in the save-store implementation and LDS translator tests are corrected in this follow-up; clang-format, clang-tidy, MSVC/Core Check and Clang-CL require a fresh exact-head run.
 - No GPU execution, MI50, Orange Pi, D3D12, VKD3D-Proton or GameCore title qualification is implied by these host-side CTest results.
+
+
+## 2026-12-19 — No-throw save update moves and C++ Core Check
+
+- Exact-head OpenEra run [#50515842706](https://github.com/HelaFaye/OpenEra/actions/runs/50515842706), candidate `c29dd2577424c71ccd247fcbdb7d2b7874b7b1a5`, reached clang-tidy and MSVC compilation. Clang-Tidy reported that `LocalSaveStore::Update` move construction/assignment must be non-throwing while moving its embedded `std::map` may allocate on the MSVC standard library. MSVC C++ Core Check independently emitted C26439 for the same move constructor. Clang-Tidy also flagged the qualified `auto` declaration in `MemoryShims.cpp`.
+- Changed the update's change-set storage to a lazily allocated `std::unique_ptr<std::map<...>>`. The default Update now owns no map until a write/delete is staged, while its move operations transfer only noexcept-movable ownership handles and are explicitly `noexcept`. CommitUpdate treats a null change-set as empty. Submit/Abort release the pending set without changing commit semantics.
+- Added move-construction and move-assignment regression coverage, including verification that the destination update's old uncommitted work is aborted and only the transferred update is committed.
+- Corrected the memory-shim pointer declaration to `auto* address`.
+- The previous run did not reach CTest. The new exact-head run must pass clang-format, clang-tidy, MSVC + C++ Core Check + CTest, Clang-CL + CTest, and compatibility-doc checks before the combined candidate is accepted.

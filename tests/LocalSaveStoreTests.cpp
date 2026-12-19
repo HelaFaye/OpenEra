@@ -289,3 +289,46 @@ TEST_CASE("The local save store detects modified content instead of returning it
     std::vector<std::byte> loaded;
     CHECK(store.ReadBlob("slot", "save", loaded) == LocalSaveError::CorruptData);
 }
+
+TEST_CASE("Local save updates preserve ownership through noexcept moves", "[kernel][saves]")
+{
+    const TempFolder folder("LocalSaveUpdateMoves");
+    LocalSaveStore store(folder.Path() / "profile" / "title", "service-config");
+    REQUIRE(store.CreateContainer("move-construct") == LocalSaveError::Success);
+    REQUIRE(store.CreateContainer("move-source") == LocalSaveError::Success);
+    REQUIRE(store.CreateContainer("move-target") == LocalSaveError::Success);
+
+    LocalSaveError error = LocalSaveError::Success;
+    auto original = store.BeginUpdate("move-construct", error);
+    REQUIRE(error == LocalSaveError::Success);
+    REQUIRE(original.has_value());
+    REQUIRE(original->WriteBlob("saved", Bytes("move-constructed")) == LocalSaveError::Success);
+
+    LocalSaveStore::Update moved(std::move(*original));
+    CHECK_FALSE(original->IsActive());
+    CHECK(moved.IsActive());
+    CHECK(moved.Submit() == LocalSaveError::Success);
+
+    auto source = store.BeginUpdate("move-source", error);
+    REQUIRE(error == LocalSaveError::Success);
+    REQUIRE(source.has_value());
+    REQUIRE(source->WriteBlob("kept", Bytes("move-assigned")) == LocalSaveError::Success);
+
+    auto target = store.BeginUpdate("move-target", error);
+    REQUIRE(error == LocalSaveError::Success);
+    REQUIRE(target.has_value());
+    REQUIRE(target->WriteBlob("discarded", Bytes("aborted")) == LocalSaveError::Success);
+
+    *target = std::move(*source);
+    CHECK_FALSE(source->IsActive());
+    CHECK(target->IsActive());
+    CHECK(target->Submit() == LocalSaveError::Success);
+
+    std::vector<std::byte> loaded;
+    CHECK(store.ReadBlob("move-construct", "saved", loaded) == LocalSaveError::Success);
+    CHECK(loaded == Bytes("move-constructed"));
+    CHECK(store.ReadBlob("move-source", "kept", loaded) == LocalSaveError::NotFound);
+    CHECK(store.ReadBlob("move-target", "kept", loaded) == LocalSaveError::Success);
+    CHECK(loaded == Bytes("move-assigned"));
+    CHECK(store.ReadBlob("move-target", "discarded", loaded) == LocalSaveError::NotFound);
+}

@@ -716,7 +716,7 @@ LocalSaveError SaveManifest(const std::filesystem::path& containerDirectory, con
 
 LocalSaveError CommitUpdate(const std::shared_ptr<LocalSaveStore::State>& state, std::string_view container,
                             uint64_t baseRevision,
-                            const std::map<std::string, std::optional<std::vector<std::byte>>, std::less<>>& changes)
+                            const std::map<std::string, std::optional<std::vector<std::byte>>, std::less<>>* changes)
 {
     const auto containerDigest = HashName(container);
     if (!containerDigest)
@@ -737,7 +737,7 @@ LocalSaveError CommitUpdate(const std::shared_ptr<LocalSaveStore::State>& state,
             {
                 return LocalSaveError::Conflict;
             }
-            if (changes.empty())
+            if (changes == nullptr || changes->empty())
             {
                 return LocalSaveError::Success;
             }
@@ -747,7 +747,7 @@ LocalSaveError CommitUpdate(const std::shared_ptr<LocalSaveStore::State>& state,
             }
 
             Manifest next = current;
-            for (const auto& [name, data] : changes)
+            for (const auto& [name, data] : *changes)
             {
                 if (data)
                 {
@@ -791,14 +791,13 @@ LocalSaveError CommitUpdate(const std::shared_ptr<LocalSaveStore::State>& state,
             }
 
             const auto directory = state->ProviderDirectory / L"Containers" / ToPathKey(*containerDigest);
-            for (const auto& change : changes)
+            for (const auto& [name, data] : *changes)
             {
-                const auto& data = change.second;
                 if (!data)
                 {
                     continue;
                 }
-                const auto found = next.Blobs.find(change.first);
+                const auto found = next.Blobs.find(name);
                 if (found == next.Blobs.end())
                 {
                     CleanupUnreferencedBlobs(directory, current);
@@ -1133,7 +1132,7 @@ LocalSaveStore::Update::~Update()
     Abort();
 }
 
-LocalSaveStore::Update::Update(Update&& other)
+LocalSaveStore::Update::Update(Update&& other) noexcept
     : m_state(std::move(other.m_state))
     , m_container(std::move(other.m_container))
     , m_baseRevision(other.m_baseRevision)
@@ -1143,7 +1142,7 @@ LocalSaveStore::Update::Update(Update&& other)
 {
 }
 
-LocalSaveStore::Update& LocalSaveStore::Update::operator=(Update&& other)
+LocalSaveStore::Update& LocalSaveStore::Update::operator=(Update&& other) noexcept
 {
     if (this != &other)
     {
@@ -1168,7 +1167,7 @@ LocalSaveError LocalSaveStore::Update::WriteBlob(std::string_view name, std::spa
     {
         return LocalSaveError::InvalidName;
     }
-    if (m_changes.contains(name))
+    if (m_changes != nullptr && m_changes->contains(name))
     {
         return LocalSaveError::DuplicateBlob;
     }
@@ -1177,7 +1176,11 @@ LocalSaveError LocalSaveStore::Update::WriteBlob(std::string_view name, std::spa
         return LocalSaveError::UpdateTooLarge;
     }
     std::vector<std::byte> copy(data.begin(), data.end());
-    m_changes.emplace(std::string(name), std::move(copy));
+    if (m_changes == nullptr)
+    {
+        m_changes = std::make_unique<std::map<std::string, std::optional<std::vector<std::byte>>, std::less<>>>();
+    }
+    m_changes->emplace(std::string(name), std::move(copy));
     m_writtenBytes += data.size();
     return LocalSaveError::Success;
 }
@@ -1192,7 +1195,11 @@ LocalSaveError LocalSaveStore::Update::DeleteBlob(std::string_view name)
     {
         return LocalSaveError::InvalidName;
     }
-    if (!m_changes.emplace(std::string(name), std::nullopt).second)
+    if (m_changes == nullptr)
+    {
+        m_changes = std::make_unique<std::map<std::string, std::optional<std::vector<std::byte>>, std::less<>>>();
+    }
+    if (!m_changes->emplace(std::string(name), std::nullopt).second)
     {
         return LocalSaveError::DuplicateBlob;
     }
@@ -1205,18 +1212,18 @@ LocalSaveError LocalSaveStore::Update::Submit()
     {
         return LocalSaveError::InvalidState;
     }
-    const auto result = CommitUpdate(m_state, m_container, m_baseRevision, m_changes);
+    const auto result = CommitUpdate(m_state, m_container, m_baseRevision, m_changes.get());
     if (result == LocalSaveError::Success)
     {
         m_active = false;
-        m_changes.clear();
+        m_changes.reset();
     }
     return result;
 }
 
 void LocalSaveStore::Update::Abort() noexcept
 {
-    m_changes.clear();
+    m_changes.reset();
     m_state.reset();
     m_active = false;
 }

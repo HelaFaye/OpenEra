@@ -772,7 +772,7 @@ PVOID WINAPI XMemAllocDefaultShim(SIZE_T size, ULONG64 attributes) noexcept
     }
     // Aligned past the heap block's start, which is kept just below.
     const uint64_t user = (std::bit_cast<uint64_t>(block) + alignment) & ~(alignment - 1);
-    auto address = std::bit_cast<PVOID>(user);
+    auto* address = std::bit_cast<PVOID>(user);
     if (!RememberDefaultAllocation(address, block))
     {
         HeapFree(GetProcessHeap(), 0, block);
