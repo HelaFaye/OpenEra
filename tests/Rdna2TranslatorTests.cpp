@@ -150,6 +150,33 @@ TEST_CASE("DS_WRAP_RTN_B32 atomically wraps a ring-buffer index and returns the 
     CHECK(hlsl.Source.find("v4 = (act) ? (o) : v4;") != std::string::npos);
 }
 
+TEST_CASE("DS_PERMUTE_B32 scatters active sources within a 32-lane wave",
+           "[graphics][shaders][rdna2]")
+{
+    Program program;
+    program.Ds("ds_permute_b32", 4, 1, 2, 0, 4);
+    const auto hlsl = Translate(Ended(program), ShaderStage::Compute);
+    CHECK(hlsl.Source.find("[unroll] for (uint sourceIndex = 0u; sourceIndex < 32u; ++sourceIndex)") !=
+          std::string::npos);
+    CHECK(hlsl.Source.find("sourceLane < 32u ? ReadLane(exec_lo, sourceLane) : ReadLane(exec_hi, sourceLane)") !=
+          std::string::npos);
+    CHECK(hlsl.Source.find("targetLane == (g_lane & 31u)") != std::string::npos);
+    CHECK(hlsl.Source.find("v4 = (act) ? (permuteResult) : v4;") != std::string::npos);
+}
+
+TEST_CASE("DS_PERMUTE_B32 and DS_BPERMUTE_B32 stay inside each wave64 half",
+           "[graphics][shaders][rdna2]")
+{
+    Program program;
+    program.Sop1("s_and_saveexec_b64", S(0), kVccLo)
+        .Ds("ds_permute_b32", 4, 1, 2, 0, 4)
+        .Ds("ds_bpermute_b32", 5, 1, 2, 0, 4);
+    const auto hlsl = Translate(Ended(program), ShaderStage::Compute);
+    CHECK(hlsl.Wave64);
+    CHECK(hlsl.Source.find("(g_lane & ~31u)") != std::string::npos);
+    CHECK(hlsl.Source.find("((v1 + 4u) >> 2u) & 31u") != std::string::npos);
+}
+
 TEST_CASE("Vertex and pixel interfaces translate", "[graphics][shaders][rdna2]")
 {
     const auto vertex = Translate(FullScreenVertexShader(), ShaderStage::Vertex);

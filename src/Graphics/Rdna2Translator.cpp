@@ -1786,7 +1786,6 @@ void Translator::EmitDs(const Decoded& decoded)
     const uint32_t vdst = Bits(second, 24, 8);
     const std::string_view name = decoded.Name;
     const uint32_t offset = offset0 | (offset1 << 8);
-    const uint32_t width = m_wave64 ? 64 : 32;
     if (name == "ds_swizzle_b32")
     {
         std::string lane;
@@ -1804,8 +1803,40 @@ void Translator::EmitDs(const Decoded& decoded)
     }
     if (name == "ds_bpermute_b32")
     {
-        WriteVector(vdst,
-                    std::format("ReadLane({}, (({} + {}u) >> 2) & {}u)", Vgpr(data0), address, offset, width - 1));
+        // RDNA2 permutes operate independently within each 32-lane half-wave,
+        // including wave64 mode. ADDR is a byte index and OFFSET is in bytes.
+        const std::string lane =
+            std::format("((g_lane & ~31u) | ((({} + {}u) >> 2u) & 31u))", address, offset);
+        WriteVector(vdst, std::format("ReadLane({}, {})", Vgpr(data0), lane));
+        return;
+    }
+    if (name == "ds_permute_b32")
+    {
+        // Forward permute (scatter): each active source lane writes its value
+        // to the addressed lane in the same 32-lane half-wave. Inactive sources
+        // leave the temporary slot zero. If multiple lanes target one slot,
+        // the ISA leaves the winning writer unspecified; this loop selects the
+        // highest-numbered active source lane deterministically.
+        Line("{ uint permuteResult = 0u;");
+        m_indent += 4;
+        Line("[unroll] for (uint sourceIndex = 0u; sourceIndex < 32u; ++sourceIndex)");
+        Line("{");
+        m_indent += 4;
+        Line("uint sourceLane = (g_lane & ~31u) | sourceIndex;");
+        Line("uint sourceMask = sourceLane < 32u ? ReadLane(exec_lo, sourceLane) : ReadLane(exec_hi, sourceLane);");
+        Line("if ((sourceMask & (1u << (sourceLane & 31u))) != 0u)");
+        Line("{");
+        m_indent += 4;
+        Line(std::format("uint targetLane = ((ReadLane({}, sourceLane) + {}u) >> 2u) & 31u;", address, offset));
+        Line(std::format("if (targetLane == (g_lane & 31u)) {{ permuteResult = ReadLane({}, sourceLane); }}",
+                         Vgpr(data0)));
+        m_indent -= 4;
+        Line("}");
+        m_indent -= 4;
+        Line("}");
+        WriteVector(vdst, "permuteResult");
+        m_indent -= 4;
+        Line("}");
         return;
     }
     if (m_options.Stage != ShaderStage::Compute)
