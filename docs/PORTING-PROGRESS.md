@@ -2,6 +2,14 @@
 
 Updated: 2026-12-19
 
+## Current stacked-branch snapshot
+
+- PR #23 base branch: `integration/profile-save-foundations-20261219`, head `5a0daa66dd0a7e8e03631d53727677c73c5ff59f`, draft and mergeable against main `4512c123b1c4330e91daa361ebd2cc5c04b63573`.
+- PR #24 base branch: `integration/profile-save-foundations-20261219`, incorporating PR #23 head `5a0daa66dd0a7e8e03631d53727677c73c5ff59f` through a two-parent update commit; the PR #24 head before the shim-level test change in this revision was `813c216aa7cf89cb154683524d8be7d7b6bdc2ba`.
+- CI workflow repair-artifact support is present on both branches. If formatting fails, the lint job runs clang-tidy, exports clang-format output for the affected C++ files, then still fails the overall formatting gate. The new shim integration test is included in that repair list.
+- Latest runs checked before this source/test change: PR #23 run #50515327342 and PR #24 run #50515436087 were queued. No Windows build, clang-tidy, or CTest pass had been recorded. Earlier queued runs were cancelled when their branch heads changed; they are not validation evidence.
+- The earlier completed PR #24 run #50513108266 remains a failure on an older head: formatter failure and MSVC/Core Check compilation diagnostics. Subsequent source fixes addressed the reported C26472/C26496/C26446/C26481 and C4702 findings, but require exact-head reruns.
+
 ## Source snapshots reviewed
 
 - OpenEra main: 4512c123b1c4330e91daa361ebd2cc5c04b63573.
@@ -72,7 +80,7 @@ PR #4 and PR #8 both target the same observed main base and both change src/Kern
 1. Fix the MSVC diagnostics in StorageTransfer.cpp and StorageShims.cpp using checked/narrow conversions and span-based page-list access; fix the unreachable provider-directory iteration in LocalSaveStore.cpp. These fixes belong in the shared profile/save foundation and DirectStorage PR stack as applicable.
 2. Apply clang-format 22.1 to all affected C++ files and re-run clang-format before clang-tidy; the current 211 formatting diagnostics prevent clang-tidy from running.
 3. Complete the Clang-CL build/test and then rerun MSVC + Core Check and CTest on the exact updated head.
-4. Add a DirectStorage integration test through registered XCRDAPI shims to exercise raw and zlib page destinations through the queue/status path, not just the transfer helper.
+4. Run the new registered-shim raw/zlib DirectStorage integration tests, the helper tests, both Windows compiler configurations, clang-format, clang-tidy, and compatibility docs on the exact updated head.
 5. Implement documented XUser/XGameSave named exports against the profile/save backends only after their Windows tests pass; keep offline identity semantics explicit. Review BCPack algorithm/table provenance separately before considering any decoder port.
 
 Update this file on each substantive porting PR with exact commit, CI URL, completed/failed/skipped checks, limitations, and next steps.

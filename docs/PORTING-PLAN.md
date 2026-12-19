@@ -47,8 +47,9 @@ Status: physical-page destination support is implemented on stacked draft PR #24
 - Preserve OpenEra's current queue, file-read, and zlib implementation.
 - PR #24 adds raw and zlib-compressed writes to physical-page destinations through OpenEra's PhysicalMemory Reserve/Map/Release abstraction. The page list is snapshotted when the submitted request executes; the destination offset is within its first 64 KiB page.
 - Keep BCPack requests explicitly unsupported until algorithm code and VIctory's exceptional table data have separate provenance/license reviews. No table import is approved by this plan.
-- PR #24 adds focused physical-page destination tests for a cross-page write, preserved surrounding bytes, malformed page lists, and offset validation. These tests are registered but have not yet run on Windows.
-- Add broader integration coverage for storage queue ordering, error propagation, queue closure, bounds, partial reads, and raw/zlib page destinations.
+- PR #24 adds focused physical-page destination tests for a cross-page write, preserved surrounding bytes, malformed page lists, and offset validation.
+- PR #24 now also adds shim-level raw and zlib physical-page regressions. They use the registered XCRDAPI factory, enqueue a memory-source request and status marker, submit the queue, wait for completion, and verify the resulting cross-page bytes.
+- Exact-head Windows CI and CTest remain the acceptance gate; adding the tests is not evidence that they have passed.
 - Adopt a shared scheduler/priority implementation only after semantics are grounded and measured.
 
 ### 3. XMA2 audio

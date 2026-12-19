@@ -106,7 +106,8 @@ jobs:
             'src/Kernel/StorageTransfer.cpp',
             'src/Kernel/StorageTransfer.h',
             'tests/LocalProfileStoreTests.cpp',
-            'tests/StorageTransferTests.cpp'
+            'tests/StorageTransferTests.cpp',
+            'tests/StorageShimTests.cpp'
           )
           foreach ($file in $files) {
             clang-format -i $file
