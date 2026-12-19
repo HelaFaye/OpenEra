@@ -2018,6 +2018,20 @@ void Translator::EmitDs(const Decoded& decoded)
         }
         Line("}");
     }
+    else if (name == "ds_mskor_b32" || name == "ds_mskor_rtn_b32")
+    {
+        // The mask clears selected bits before DATA1 supplies their replacement.
+        // A compare-exchange loop makes the read/modify/write atomic across lanes.
+        Line(std::format("{{ uint o = 0u; if (act) {{ uint seen = {}; [loop] for (;;) {{ uint prior; "
+                         "InterlockedCompareExchange({}, seen, (seen & ~{}) | {}, prior); "
+                         "if (prior == seen) {{ break; }} seen = prior; }} o = seen; }}",
+                         at(offset), at(offset), Vgpr(data0), Vgpr(data1)));
+        if (name == "ds_mskor_rtn_b32")
+        {
+            WriteVector(vdst, "o");
+        }
+        Line("}");
+    }
     else if (name == "ds_cmpst_rtn_b32")
     {
         Line(std::format("{{ uint o = 0u; if (act) {{ InterlockedCompareExchange({}, {}, {}, o); }}", at(offset),
