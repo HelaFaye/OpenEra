@@ -38,6 +38,7 @@ add_executable(OpenEraTests
     LogWindowTests.cpp
     LoggerTests.cpp
     LocalProfileStoreTests.cpp
+    LocalSaveStoreTests.cpp
     ModuleManagerTests.cpp
     PeReaderTests.cpp
     PerformanceStatsTests.cpp

@@ -41,6 +41,8 @@ add_library(OpenEraKernel STATIC
     AudioShims.cpp
     StorageShims.h
     StorageShims.cpp
+    LocalSaveStore.h
+    LocalSaveStore.cpp
     Recording.h
     Recording.cpp
     RuntimeInterfaces.h
