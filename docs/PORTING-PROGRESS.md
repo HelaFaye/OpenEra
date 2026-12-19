@@ -13,6 +13,56 @@
 - Applied the exact clang-tidy corrections previously found: forward callable references, const file locks, `auto` for bit-cast sizes, const-reference path constructor parameters, unnecessary-move removal, non-nested filesystem error flow, explicit parentheses, observable cleanup diagnostics, const manifest initialization, named move parameters, explicit non-throwing private Update construction, and static constexpr style.
 - Renamed the save path-safety test's constexpr identifiers to the required `kContainer`/`kBlob` naming.
 - Exact-head MSVC/Core Check, Clang-CL, clang-format and clang-tidy must be rerun. PR #24 is stacked on PR #23 and needs its own exact-head checks after the base advances.
+# OpenEra capability-porting progress
+
+Updated: 2026-12-19
+
+## Current exact-head status — 2026-12-19
+
+### Integration candidate PR #22
+- Draft [PR #22](https://github.com/HelaFaye/OpenEra/pull/22) remains at immutable head `e8bfac353779d4bb6e95e1916d9599f379332912`, based on `main`.
+- Exact-head aggregate [workflow #50519210500](https://github.com/HelaFaye/OpenEra/actions/runs/50519210500) passed all four jobs: MSVC + C++ Core Check/CTest, Clang-CL/CTest, compatibility documentation, and clang-format/clang-tidy.
+- This is the current integrated baseline used by VexRock's focused FEX experiment. Passing Windows CI does not establish Wine/FEX execution or GameCore/title compatibility.
+
+### Local profile + transactional save integration — PR #23
+- Draft [PR #23](https://github.com/HelaFaye/OpenEra/pull/23), branch `integration/profile-save-foundations-20261219`, current head `62ac30b9d691bf2f9aef8ad548c4d0ce5d9762cb`, based on `main`.
+- Exact-head [workflow #50524036681](https://github.com/HelaFaye/OpenEra/actions/runs/50524036681) passed all four gates: MSVC + C++ Core Check/CTest, Clang-CL/CTest, compatibility docs, clang-format, and clang-tidy.
+- The cross-component profile/save integration test passed in both Windows toolchain suites. The fixture uses short path components to isolate profile persistence from Windows legacy path-length constraints; this is not a claim that production long-path support has been implemented.
+- The save transaction's staged change map is now owned through a move-only allocation. Exact CI passing validates this current implementation's Windows build/tests and static analysis; continue review for exception-safety, move semantics, and transaction-abort behavior.
+- PR #23 remains draft and unmerged. Do not close or rewrite source PRs #4 and #8 as part of this validation.
+
+### DirectStorage physical-page destinations — PR #24
+- Draft [PR #24](https://github.com/HelaFaye/OpenEra/pull/24), branch `feat/dstorage-physical-pages-20261219`, head `05b84baaeabde9aa50ce882968fae8854269a973`, based on PR #23 at `62ac30b9d691bf2f9aef8ad548c4d0ce5d9762cb`.
+- Exact-head [workflow #50524859133](https://github.com/HelaFaye/OpenEra/actions/runs/50524859133) passed MSVC + C++ Core Check/CTest, Clang-CL/CTest, clang-tidy, and compatibility documentation.
+- The only failing gate was clang-format. Reported changed files: `src/Kernel/StorageShims.cpp`, `src/Kernel/StorageTransfer.cpp`, `src/Kernel/StorageTransfer.h`, `tests/StorageShimTests.cpp`, and `tests/StorageTransferTests.cpp`.
+- GitHub uploaded formatter repair artifact [17324591739](https://github.com/HelaFaye/OpenEra/actions/runs/50524859133/artifacts/17324591739). Apply the formatter-generated output only to the five identified files, inspect the diff, rerun exact-head CI, and then review semantics. PR #24 remains draft and unmerged.
+- Preserve the stacked base relationship: validate PR #23 before treating PR #24 as merge-ready. Do not silently merge either branch.
+
+### Immediate next steps
+1. Apply the formatter artifact to PR #24's five named files without changing storage behavior; run shell/status/diff and exact-head Windows CI.
+2. Review PR #23's public API/identity semantics and transactional guarantees, then decide whether to mark ready for review. Keep local profile UUIDs distinct from XUIDs/XUser handles.
+3. Decide the integration order for PR #22 and PR #23 by inspecting their overlapping CMake/test changes; they are separate heads against `main`, not a guaranteed fast-forward stack. Preserve both histories.
+4. Keep XUser/XGameSave runtime adapters blocked until independent OpenEra recordings and self-authored probes establish undocumented interface behavior. Do not copy hidden GUIDs, slots, vtables, or calling conventions from VIctory or other reverse-engineered projects.
+
+Historical entries below record earlier diagnostics and should be read as history; their stated current/pending statuses are superseded by this section.
+
+---
+
+## 2026-12-19 — PR #23 Clang-Tidy move exception and formatting follow-up
+
+- Exact PR #23 head `67bf49dc8d87f35ac9480eb62a6a20969ae47d6a` workflow [#50520247442](https://github.com/HelaFaye/OpenEra/actions/runs/50520247442) passed MSVC + C++ Core Check and the complete Clang-CL CTest suite, including the shortened profile/save integration fixture. Compatibility docs passed.
+- The remaining clang-tidy job failed on two distinct issues: clang-format violations in `LocalSaveStore.cpp`, and `bugprone-exception-escape` because moving `std::map` can allocate/throw while `Update` move operations are required to be non-throwing.
+- Removed the reported formatting defects. Reworked Update move construction and assignment to swap the change map with an empty map instead of invoking map move construction/assignment. `Abort()` clears the destination map first, and `std::map::swap` with its default equal allocator transfers the staged blob changes without allocating; this preserves transaction identity while keeping the move operations non-throwing.
+- Exact-head clang-format, clang-tidy, MSVC/Core Check and Clang-CL must be rerun. PR #24 remains stacked and awaits this base's accepted checks.
+
+
+## 2026-12-19 — PR #23 exact-head Windows failures and follow-up
+
+- Exact PR #23 head `d9bad95db631d5598b8b724b96a13cc6accb9338` workflow [#50517240212](https://github.com/HelaFaye/OpenEra/actions/runs/50517240212): compatibility docs passed; MSVC + Core Check and Clang-CL each reported 338/339 tests passing. The sole failure was the new profile/save integration test at `CreateContainer("campaign")`, returning `IoError`. Existing standalone profile and save tests passed.
+- The integration fixture combined the OS temp directory with a catalog/profile/title/SCID/container hierarchy and WriteFileAtomically's additional temporary-file suffix. This likely exceeded Windows' legacy MAX_PATH path limit. To keep this test focused on profile isolation, the fixture now uses short path components (`P/p/Profiles/<uuid>/T/t`). This does not claim or add production long-path support; that is a separate requirement and should be tested independently.
+- Applied the exact clang-tidy corrections previously found: forward callable references, const file locks, `auto` for bit-cast sizes, const-reference path constructor parameters, unnecessary-move removal, non-nested filesystem error flow, explicit parentheses, observable cleanup diagnostics, const manifest initialization, named move parameters, explicit non-throwing private Update construction, and static constexpr style.
+- Renamed the save path-safety test's constexpr identifiers to the required `kContainer`/`kBlob` naming.
+- Exact-head MSVC/Core Check, Clang-CL, clang-format and clang-tidy must be rerun. PR #24 is stacked on PR #23 and needs its own exact-head checks after the base advances.
 
 # OpenEra capability-porting progress
 
