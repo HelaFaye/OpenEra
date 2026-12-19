@@ -1857,11 +1857,40 @@ void Translator::EmitDs(const Decoded& decoded)
         WriteVector(vdst + 1, "b");
         Line("}");
     }
-    else if (name == "ds_read_u16" || name == "ds_read_u16_d16_hi")
+    else if (name == "ds_read_u8" || name == "ds_read_i8" || name == "ds_read_i16" ||
+             name == "ds_read_u16" || name == "ds_read_u16_d16_hi")
     {
-        const auto half = std::format("(({} >> ((({} + {}u) & 2u) * 8u)) & 0xFFFFu)", at(offset), address, offset);
-        // d16_hi: into the high half, keeping the low.
-        WriteVector(vdst, name == "ds_read_u16" ? half : std::format("({} & 0xFFFFu) | ({} << 16)", Vgpr(vdst), half));
+        if (name == "ds_read_u8" || name == "ds_read_i8")
+        {
+            const auto byte = std::format("(({} >> ((({} + {}u) & 3u) * 8u)) & 0xFFu)", at(offset), address, offset);
+            const auto value = name == "ds_read_i8" ? std::format("uint(int({} << 24u) >> 24)", byte) : byte;
+            WriteVector(vdst, value);
+        }
+        else
+        {
+            const auto half = std::format("(({} >> ((({} + {}u) & 2u) * 8u)) & 0xFFFFu)", at(offset), address, offset);
+            if (name == "ds_read_i16")
+            {
+                WriteVector(vdst, std::format("uint(int({} << 16u) >> 16)", half));
+            }
+            else
+            {
+                // d16_hi: into the high half, keeping the low.
+                WriteVector(vdst, name == "ds_read_u16" ? half
+                                                        : std::format("({} & 0xFFFFu) | ({} << 16)", Vgpr(vdst), half));
+            }
+        }
+    }
+    else if (name == "ds_write_b8")
+    {
+        // Byte stores share a dword with neighbouring lanes. Merge through a CAS loop
+        // so a concurrent write to another byte in the same dword is preserved.
+        Line(std::format(
+            "{{ if (act) {{ uint shift = (({} + {}u) & 3u) * 8u; uint seen = {}; [loop] for (;;) {{ "
+            "uint next = (seen & ~(0xFFu << shift)) | (({} & 0xFFu) << shift); "
+            "uint prior; InterlockedCompareExchange({}, seen, next, prior); "
+            "if (prior == seen) {{ break; }} seen = prior; }} }} }}",
+            address, offset, at(offset), Vgpr(data0), at(offset)));
     }
     else if (name == "ds_write_b16" || name == "ds_write_b16_d16_hi")
     {
