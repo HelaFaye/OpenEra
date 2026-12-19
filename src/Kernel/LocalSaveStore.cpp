@@ -1087,7 +1087,7 @@ LocalSaveError LocalSaveStore::ReadBlob(std::string_view container, std::string_
                                           const auto path = m_state->ProviderDirectory / L"Containers" /
                                                             ToPathKey(*containerHash) / L"Blobs" /
                                                             (ToPathKey(found->second.Hash) + ".blob");
-                                          if (!ReadFileBytes(path, static_cast<size_t>(kMaximumUpdateBytes), bytes,
+                                          if (!ReadFileBytes(path, kMaximumUpdateBytes, bytes,
                                                              readError))
                                           {
                                               return readError == LocalSaveError::NotFound
