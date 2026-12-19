@@ -1809,8 +1809,7 @@ void Translator::EmitDs(const Decoded& decoded)
     {
         // RDNA2 permutes operate independently within each 32-lane half-wave,
         // including wave64 mode. ADDR is a byte index and OFFSET is in bytes.
-        const std::string lane =
-            std::format("((g_lane & ~31u) | ((({} + {}u) >> 2u) & 31u))", address, offset);
+        const std::string lane = std::format("((g_lane & ~31u) | ((({} + {}u) >> 2u) & 31u))", address, offset);
         WriteVector(vdst, std::format("ReadLane({}, {})", Vgpr(data0), lane));
         return;
     }
@@ -1892,16 +1891,15 @@ void Translator::EmitDs(const Decoded& decoded)
         WriteVector(vdst + 1, "b");
         Line("}");
     }
-    else if (name == "ds_read_u8" || name == "ds_read_i8" || name == "ds_read_i16" ||
-             name == "ds_read_u16" || name == "ds_read_u8_d16" || name == "ds_read_u8_d16_hi" ||
-             name == "ds_read_i8_d16" || name == "ds_read_i8_d16_hi" || name == "ds_read_u16_d16" || name == "ds_read_u16_d16_hi")
+    else if (name == "ds_read_u8" || name == "ds_read_i8" || name == "ds_read_i16" || name == "ds_read_u16" ||
+             name == "ds_read_u8_d16" || name == "ds_read_u8_d16_hi" || name == "ds_read_i8_d16" ||
+             name == "ds_read_i8_d16_hi" || name == "ds_read_u16_d16" || name == "ds_read_u16_d16_hi")
     {
         const bool packedD16 = name.ends_with("_d16") || name.ends_with("_d16_hi");
         const bool highHalf = name.ends_with("_hi");
-        const bool byteRead = name == "ds_read_u8" || name == "ds_read_i8" ||
-                              name.starts_with("ds_read_u8_d16") || name.starts_with("ds_read_i8_d16");
-        const bool signedRead = name == "ds_read_i8" || name == "ds_read_i16" ||
-                                name.starts_with("ds_read_i8_d16");
+        const bool byteRead = name == "ds_read_u8" || name == "ds_read_i8" || name.starts_with("ds_read_u8_d16") ||
+                              name.starts_with("ds_read_i8_d16");
+        const bool signedRead = name == "ds_read_i8" || name == "ds_read_i16" || name.starts_with("ds_read_i8_d16");
         const auto raw = byteRead
                              ? std::format("(({} >> ((({} + {}u) & 3u) * 8u)) & 0xFFu)", at(offset), address, offset)
                              : std::format("(({} >> ((({} + {}u) & 2u) * 8u)) & 0xFFFFu)", at(offset), address, offset);
@@ -1930,14 +1928,11 @@ void Translator::EmitDs(const Decoded& decoded)
         // separate atomic AND/OR operations can overwrite a neighboring lane's byte/halfword.
         const bool byte = name == "ds_write_b8" || name == "ds_write_b8_d16_hi";
         const uint32_t valueMask = byte ? 0xFFu : 0xFFFFu;
-        const std::string shift =
-            byte ? std::format("((({} + {}u) & 3u) * 8u)", address, offset) :
-                   std::format("((({} + {}u) & 2u) * 8u)", address, offset);
-        const std::string data = name == "ds_write_b8_d16_hi"
-                                     ? std::format("({} >> 16u)", Vgpr(data0))
-                                     : name == "ds_write_b16_d16_hi"
-                                           ? std::format("({} >> 16)", Vgpr(data0))
-                                           : Vgpr(data0);
+        const std::string shift = byte ? std::format("((({} + {}u) & 3u) * 8u)", address, offset)
+                                       : std::format("((({} + {}u) & 2u) * 8u)", address, offset);
+        const std::string data = name == "ds_write_b8_d16_hi"    ? std::format("({} >> 16u)", Vgpr(data0))
+                                 : name == "ds_write_b16_d16_hi" ? std::format("({} >> 16)", Vgpr(data0))
+                                                                 : Vgpr(data0);
         Line(std::format("if (act) {{ uint s = {}; uint mask = ({}u << s); uint data = ({} & {}u) << s; "
                          "uint seen = {}; [loop] for (;;) {{ uint prior; "
                          "InterlockedCompareExchange({}, seen, (seen & ~mask) | data, prior); "
@@ -1961,11 +1956,12 @@ void Translator::EmitDs(const Decoded& decoded)
         // Atomic ring-buffer wrap: return the old value, then subtract data0
         // when possible or add data1 when the subtraction would underflow.
         // Use a compare-exchange loop because HLSL has no equivalent LDS atomic.
-        Line(std::format(
-            "{{ uint o = 0u; if (act) {{ uint seen = {}; [loop] for (;;) {{ uint next = seen >= {} ? seen - {} : seen + {}; "
-            "uint prior; InterlockedCompareExchange({}, seen, next, prior); if (prior == seen) {{ break; }} seen = prior; }} "
-            "o = seen; }}",
-            at(offset), Vgpr(data0), Vgpr(data0), Vgpr(data1), at(offset)));
+        Line(std::format("{{ uint o = 0u; if (act) {{ uint seen = {}; [loop] for (;;) {{ uint next = seen >= {} ? seen "
+                         "- {} : seen + {}; "
+                         "uint prior; InterlockedCompareExchange({}, seen, next, prior); if (prior == seen) {{ break; "
+                         "}} seen = prior; }} "
+                         "o = seen; }}",
+                         at(offset), Vgpr(data0), Vgpr(data0), Vgpr(data1), at(offset)));
         WriteVector(vdst, "o");
         Line("}");
     }
@@ -1973,12 +1969,11 @@ void Translator::EmitDs(const Decoded& decoded)
     {
         // Implement the LDS floating-point atomic with a compare-exchange loop,
         // preserving the pre-operation value returned by the RTN instruction.
-        Line(std::format(
-            "{{ uint o = 0u; if (act) {{ uint seen = {}; [loop] for (;;) {{ "
-            "uint next = asuint(asfloat(seen) + asfloat({})); uint prior; "
-            "InterlockedCompareExchange({}, seen, next, prior); "
-            "if (prior == seen) {{ break; }} seen = prior; }} o = seen; }}",
-            at(offset), Vgpr(data0), at(offset)));
+        Line(std::format("{{ uint o = 0u; if (act) {{ uint seen = {}; [loop] for (;;) {{ "
+                         "uint next = asuint(asfloat(seen) + asfloat({})); uint prior; "
+                         "InterlockedCompareExchange({}, seen, next, prior); "
+                         "if (prior == seen) {{ break; }} seen = prior; }} o = seen; }}",
+                         at(offset), Vgpr(data0), at(offset)));
         WriteVector(vdst, "o");
         Line("}");
     }
@@ -1986,13 +1981,11 @@ void Translator::EmitDs(const Decoded& decoded)
     {
         // Unsigned atomic subtraction is modulo 2^32; adding its two's-complement
         // negation performs the operation atomically and returns the old word.
-        Line(std::format("{{ uint o = 0u; if (act) {{ InterlockedAdd({}, 0u - {}, o); }}", at(offset),
-                         Vgpr(data0)));
+        Line(std::format("{{ uint o = 0u; if (act) {{ InterlockedAdd({}, 0u - {}, o); }}", at(offset), Vgpr(data0)));
         WriteVector(vdst, "o");
         Line("}");
     }
-    else if (name == "ds_rsub_u32" || name == "ds_rsub_rtn_u32" ||
-             name == "ds_inc_u32" || name == "ds_inc_rtn_u32" ||
+    else if (name == "ds_rsub_u32" || name == "ds_rsub_rtn_u32" || name == "ds_inc_u32" || name == "ds_inc_rtn_u32" ||
              name == "ds_dec_u32" || name == "ds_dec_rtn_u32")
     {
         const std::string data = Vgpr(data0);
@@ -2009,10 +2002,10 @@ void Translator::EmitDs(const Decoded& decoded)
         {
             next = std::format("(seen == 0u || seen > {} ? {} : seen - 1u)", data, data);
         }
-        Line(std::format(
-            "{{ uint o = 0u; if (act) {{ uint seen = {}; [loop] for (;;) {{ uint next = {}; uint prior; "
-            "InterlockedCompareExchange({}, seen, next, prior); if (prior == seen) {{ break; }} seen = prior; }} o = seen; }}",
-            at(offset), next, at(offset)));
+        Line(std::format("{{ uint o = 0u; if (act) {{ uint seen = {}; [loop] for (;;) {{ uint next = {}; uint prior; "
+                         "InterlockedCompareExchange({}, seen, next, prior); if (prior == seen) {{ break; }} seen = "
+                         "prior; }} o = seen; }}",
+                         at(offset), next, at(offset)));
         WriteVector(vdst, "o");
         Line("}");
     }

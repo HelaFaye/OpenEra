@@ -27,7 +27,8 @@ bool IsUuidV4(std::string_view id)
     constexpr std::string_view kHex = "0123456789abcdef";
     for (size_t index = 0; index < id.size(); ++index)
     {
-        if (index != 8 && index != 13 && index != 18 && index != 23 && kHex.find(id.at(index)) == std::string_view::npos)
+        if (index != 8 && index != 13 && index != 18 && index != 23 &&
+            kHex.find(id.at(index)) == std::string_view::npos)
         {
             return false;
         }

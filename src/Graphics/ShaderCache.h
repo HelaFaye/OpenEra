@@ -51,7 +51,7 @@ public:
     [[nodiscard]] bool Store(const ShaderHash& hash, std::span<const std::byte> dxil) const;
     // Serializes a cache miss for this shader within this cache instance. The generator is called
     // at most once while concurrent callers are resolving the same key; a published entry is re-read.
-    using Generator = std::function<std::optional<std::vector<std::byte>>() >;
+    using Generator = std::function<std::optional<std::vector<std::byte>>()>;
     [[nodiscard]] std::optional<std::vector<std::byte>> FindOrCreate(const ShaderHash& hash,
                                                                      const Generator& generate) const;
     // Keeps a native container for baking, once.

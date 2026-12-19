@@ -155,20 +155,22 @@ TEST_CASE("Concurrent misses translate one shader key only once", "[graphics][sh
     workers.reserve(kWorkers);
     for (size_t index = 0; index < kWorkers; ++index)
     {
-        workers.emplace_back([&]
-        {
-            start.arrive_and_wait();
-            const auto result = cache.FindOrCreate(*hash, [&]() -> std::optional<std::vector<std::byte>>
+        workers.emplace_back(
+            [&]
             {
-                ++conversions;
-                std::this_thread::sleep_for(std::chrono::milliseconds(25));
-                return Bytes("dxil");
+                start.arrive_and_wait();
+                const auto result = cache.FindOrCreate(*hash,
+                                                       [&]() -> std::optional<std::vector<std::byte>>
+                                                       {
+                                                           ++conversions;
+                                                           std::this_thread::sleep_for(std::chrono::milliseconds(25));
+                                                           return Bytes("dxil");
+                                                       });
+                if (result == Bytes("dxil"))
+                {
+                    ++successes;
+                }
             });
-            if (result == Bytes("dxil"))
-            {
-                ++successes;
-            }
-        });
     }
     for (auto& worker : workers)
     {

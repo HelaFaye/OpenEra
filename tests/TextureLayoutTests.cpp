@@ -205,8 +205,8 @@ TEST_CASE("Texture descriptions enforce RDNA2 mode constraints", "[graphics][tex
     // Multisampling is supported only for uncompressed 2D surfaces in Z or R order.
     CHECK(PlaneLayout::Create(twoD(SwizzleMode::kDepth64KBX, 4, 1, 4)));
     CHECK(PlaneLayout::Create(twoD(SwizzleMode::kRender64KBX, 4, 1, 4)));
-    for (const uint32_t swizzle : {SwizzleMode::kStandard64KB, SwizzleMode::kDisplay64KB,
-                                   SwizzleMode::kStandard4KBX, SwizzleMode::kRender4KBX})
+    for (const uint32_t swizzle :
+         {SwizzleMode::kStandard64KB, SwizzleMode::kDisplay64KB, SwizzleMode::kStandard4KBX, SwizzleMode::kRender4KBX})
     {
         CHECK_FALSE(PlaneLayout::Create(twoD(swizzle, 4, 1, 4)));
     }

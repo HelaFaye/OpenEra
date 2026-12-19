@@ -126,8 +126,7 @@ TEST_CASE("Compute shaders share LDS and wait at barriers", "[graphics][shaders]
     CHECK(hlsl.Source.find("GroupMemoryBarrierWithGroupSync") != std::string::npos);
 }
 
-TEST_CASE("DS_ADD_RTN_F32 atomically adds an LDS float and returns the old bits",
-           "[graphics][shaders][rdna2]")
+TEST_CASE("DS_ADD_RTN_F32 atomically adds an LDS float and returns the old bits", "[graphics][shaders][rdna2]")
 {
     Program program;
     // DS address/data/destination fields are 8-bit VGPR indices, not VOP source codes.
@@ -139,7 +138,7 @@ TEST_CASE("DS_ADD_RTN_F32 atomically adds an LDS float and returns the old bits"
 }
 
 TEST_CASE("DS_WRAP_RTN_B32 atomically wraps a ring-buffer index and returns the old value",
-           "[graphics][shaders][rdna2]")
+          "[graphics][shaders][rdna2]")
 {
     Program program;
     // DS address/data/destination fields are 8-bit VGPR indices, not VOP source codes.
@@ -150,8 +149,7 @@ TEST_CASE("DS_WRAP_RTN_B32 atomically wraps a ring-buffer index and returns the 
     CHECK(hlsl.Source.find("v4 = (act) ? (o) : v4;") != std::string::npos);
 }
 
-TEST_CASE("DS_PERMUTE_B32 scatters active sources within a 32-lane wave",
-           "[graphics][shaders][rdna2]")
+TEST_CASE("DS_PERMUTE_B32 scatters active sources within a 32-lane wave", "[graphics][shaders][rdna2]")
 {
     Program program;
     program.Ds("ds_permute_b32", 4, 1, 2, 0, 4);
@@ -164,8 +162,7 @@ TEST_CASE("DS_PERMUTE_B32 scatters active sources within a 32-lane wave",
     CHECK(hlsl.Source.find("v4 = (act) ? (permuteResult) : v4;") != std::string::npos);
 }
 
-TEST_CASE("DS_PERMUTE_B32 and DS_BPERMUTE_B32 stay inside each wave64 half",
-           "[graphics][shaders][rdna2]")
+TEST_CASE("DS_PERMUTE_B32 and DS_BPERMUTE_B32 stay inside each wave64 half", "[graphics][shaders][rdna2]")
 {
     Program program;
     program.Sop1("s_and_saveexec_b64", S(0), kVccLo)
@@ -177,8 +174,7 @@ TEST_CASE("DS_PERMUTE_B32 and DS_BPERMUTE_B32 stay inside each wave64 half",
     CHECK(hlsl.Source.find("((v1 + 4u) >> 2u) & 31u") != std::string::npos);
 }
 
-TEST_CASE("LDS byte and signed short accesses preserve neighbouring bytes",
-           "[graphics][shaders][rdna2]")
+TEST_CASE("LDS byte and signed short accesses preserve neighbouring bytes", "[graphics][shaders][rdna2]")
 {
     Program program;
     program.Ds("ds_read_u8", 3, 1, 0, 0, 1)
@@ -193,8 +189,7 @@ TEST_CASE("LDS byte and signed short accesses preserve neighbouring bytes",
     CHECK(hlsl.Source.find("v2 & 0xFFu") != std::string::npos);
 }
 
-TEST_CASE("LDS D16 subword accesses preserve the untouched VGPR half",
-           "[graphics][shaders][rdna2]")
+TEST_CASE("LDS D16 subword accesses preserve the untouched VGPR half", "[graphics][shaders][rdna2]")
 {
     Program program;
     program.Ds("ds_read_u8_d16", 3, 1, 0, 0, 0)
@@ -216,7 +211,7 @@ TEST_CASE("LDS D16 subword accesses preserve the untouched VGPR half",
 }
 
 TEST_CASE("Unsigned LDS subtract, reverse-subtract, increment and decrement atomics are ordered",
-           "[graphics][shaders][rdna2]")
+          "[graphics][shaders][rdna2]")
 {
     Program program;
     program.Ds("ds_nop", 0, 0, 0, 0, 0)
@@ -247,17 +242,14 @@ TEST_CASE("VOP3 cmpx writes EXEC instead of its encoded vector destination", "[g
     // the encoded Vdst as their result register. RDNA2 v_cmpx writes EXEC;
     // the low destination bits are not an ordinary VGPR or SGPR destination.
     Program wave32;
-    wave32.Vop3("v_cmpx_lt_u32", S(20), V(0), V(1))
-        .Vop1("v_mov_b32", 2, kOne);
+    wave32.Vop3("v_cmpx_lt_u32", S(20), V(0), V(1)).Vop1("v_mov_b32", 2, kOne);
     const auto hlsl32 = Translate(Ended(wave32), ShaderStage::Compute);
     CHECK(hlsl32.Source.find("exec_lo = Ballot(act && (a < b)).x;") != std::string::npos);
     CHECK(hlsl32.Source.find("s20 = Ballot") == std::string::npos);
     CHECK(hlsl32.Source.find("v2 = (act) ?") != std::string::npos);
 
     Program wave64;
-    wave64.Sop1("s_and_saveexec_b64", S(0), kVccLo)
-        .Vop3("v_cmpx_lt_u32", S(20), V(0), V(1))
-        .Vop1("v_mov_b32", 2, kOne);
+    wave64.Sop1("s_and_saveexec_b64", S(0), kVccLo).Vop3("v_cmpx_lt_u32", S(20), V(0), V(1)).Vop1("v_mov_b32", 2, kOne);
     const auto hlsl64 = Translate(Ended(wave64), ShaderStage::Compute);
     CHECK(hlsl64.Wave64);
     CHECK(hlsl64.Source.find("uint2 m = Ballot(act && (a < b));") != std::string::npos);
@@ -286,8 +278,7 @@ TEST_CASE("DS masked OR atomics translate both return modes", "[graphics][shader
 {
     Program program;
     // DS address/data fields are raw 8-bit VGPR indices, unlike VOP source codes.
-    program.Ds("ds_mskor_b32", 4, 1, 2, 3, 4)
-        .Ds("ds_mskor_rtn_b32", 5, 1, 6, 7, 8);
+    program.Ds("ds_mskor_b32", 4, 1, 2, 3, 4).Ds("ds_mskor_rtn_b32", 5, 1, 6, 7, 8);
     const auto hlsl = Translate(Ended(program), ShaderStage::Compute, {8, 1, 1});
 
     CHECK(hlsl.Source.find("InterlockedCompareExchange") != std::string::npos);
@@ -300,8 +291,7 @@ TEST_CASE("DS masked OR atomics translate both return modes", "[graphics][shader
 TEST_CASE("DS compare-store returns prior value for both base and RTN encodings", "[graphics][shaders][rdna2]")
 {
     Program program;
-    program.Ds("ds_cmpst_b32", 6, 1, 2, 3, 4)
-        .Ds("ds_cmpst_rtn_b32", 7, 1, 4, 5, 8);
+    program.Ds("ds_cmpst_b32", 6, 1, 2, 3, 4).Ds("ds_cmpst_rtn_b32", 7, 1, 4, 5, 8);
     const auto hlsl = Translate(Ended(program), ShaderStage::Compute, {8, 1, 1});
 
     CHECK(hlsl.Source.find("InterlockedCompareExchange") != std::string::npos);
@@ -314,9 +304,7 @@ TEST_CASE("DS compare-store returns prior value for both base and RTN encodings"
 TEST_CASE("Subword LDS stores use atomic masked updates", "[graphics][shaders][rdna2]")
 {
     Program program;
-    program.Ds("ds_write_b8", 0, 1, 2, 0, 1)
-        .Ds("ds_write_b16", 0, 3, 4, 0, 2)
-        .Ds("ds_write_b16_d16_hi", 0, 5, 6, 0, 6);
+    program.Ds("ds_write_b8", 0, 1, 2, 0, 1).Ds("ds_write_b16", 0, 3, 4, 0, 2).Ds("ds_write_b16_d16_hi", 0, 5, 6, 0, 6);
     const auto hlsl = Translate(Ended(program), ShaderStage::Compute, {8, 1, 1});
 
     CHECK(hlsl.Source.find("uint mask = (255u << s)") != std::string::npos);
@@ -356,11 +344,10 @@ TEST_CASE("Narrow LDS reads extend and mask byte and halfword results", "[graphi
 }
 
 TEST_CASE("DS unsigned subtraction uses native atomic add and returns prior value for base and RTN",
-           "[graphics][shaders][rdna2]")
+          "[graphics][shaders][rdna2]")
 {
     Program program;
-    program.Ds("ds_sub_u32", 3, 1, 2, 0, 4)
-        .Ds("ds_sub_rtn_u32", 4, 1, 5, 0, 8);
+    program.Ds("ds_sub_u32", 3, 1, 2, 0, 4).Ds("ds_sub_rtn_u32", 4, 1, 5, 0, 8);
     const auto hlsl = Translate(Ended(program), ShaderStage::Compute, {8, 1, 1});
 
     CHECK(hlsl.Source.find("InterlockedAdd") != std::string::npos);
@@ -370,8 +357,7 @@ TEST_CASE("DS unsigned subtraction uses native atomic add and returns prior valu
     CHECK(hlsl.Source.find("v3 = (act) ? (o) : v3;") != std::string::npos);
 }
 
-TEST_CASE("Legacy LDS reverse-subtract increment and decrement return old values",
-           "[graphics][shaders][rdna2]")
+TEST_CASE("Legacy LDS reverse-subtract increment and decrement return old values", "[graphics][shaders][rdna2]")
 {
     Program program;
     program.Ds("ds_rsub_u32", 3, 1, 2, 0, 4)
@@ -423,8 +409,7 @@ TEST_CASE("Wave64 code is told from wave32", "[graphics][shaders][rdna2]")
     CHECK(Translate(Ended(program), ShaderStage::Compute).Wave64);
 }
 
-TEST_CASE("Wave32 shader semantics are partitioned across a wider host wave",
-           "[graphics][shaders][rdna2]")
+TEST_CASE("Wave32 shader semantics are partitioned across a wider host wave", "[graphics][shaders][rdna2]")
 {
     Program program;
     program.Vop1("v_readfirstlane_b32", 1, V(0));

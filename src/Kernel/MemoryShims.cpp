@@ -798,7 +798,9 @@ VOID WINAPI XMemFreeDefaultShim(PVOID address, ULONG64 attributes) noexcept
         static std::atomic<bool> warned{false};
         if (!warned.exchange(true))
         {
-            Core::DefaultLogger().Log(Core::LogLevel::Warn, "XMemFreeDefault: ignored an address not allocated by the default XMem allocator");
+            Core::DefaultLogger().Log(
+                Core::LogLevel::Warn,
+                "XMemFreeDefault: ignored an address not allocated by the default XMem allocator");
         }
         return;
     }

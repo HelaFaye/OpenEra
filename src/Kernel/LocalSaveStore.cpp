@@ -67,8 +67,7 @@ std::atomic<uint64_t>& TemporaryCounter() noexcept
 // The bounds check caps the explicit Win32 int length to 128 bytes.
 [[gsl::suppress("type.1")]] bool ValidName(std::string_view name) noexcept
 {
-    if (name.empty() || name.size() > LocalSaveStore::kMaximumNameBytes ||
-        name.find('\0') != std::string_view::npos)
+    if (name.empty() || name.size() > LocalSaveStore::kMaximumNameBytes || name.find('\0') != std::string_view::npos)
     {
         return false;
     }
@@ -95,8 +94,8 @@ std::optional<Digest> HashBytes(std::span<const std::byte> bytes)
     Digest hash{};
     UCHAR emptyInput = 0;
     UCHAR* const inputData = input.empty() ? &emptyInput : input.data();
-    if (!BCRYPT_SUCCESS(BCryptHash(BCRYPT_SHA256_ALG_HANDLE, nullptr, 0, inputData,
-                                   static_cast<ULONG>(input.size()), hash.data(), static_cast<ULONG>(hash.size()))))
+    if (!BCRYPT_SUCCESS(BCryptHash(BCRYPT_SHA256_ALG_HANDLE, nullptr, 0, inputData, static_cast<ULONG>(input.size()),
+                                   hash.data(), static_cast<ULONG>(hash.size()))))
     {
         return std::nullopt;
     }
@@ -344,7 +343,7 @@ bool ReadFileBytes(const std::filesystem::path& path, size_t maximumBytes, std::
     {
         const DWORD code = GetLastError();
         error = code == ERROR_FILE_NOT_FOUND || code == ERROR_PATH_NOT_FOUND ? LocalSaveError::NotFound
-                                                                              : LocalSaveError::IoError;
+                                                                             : LocalSaveError::IoError;
         return false;
     }
 
@@ -407,8 +406,7 @@ bool WriteFileAtomically(const std::filesystem::path& path, std::span<const std:
         const uint64_t counter = TemporaryCounter().fetch_add(1);
         temporary = path;
         temporary += std::format(L".{}.{}.{}.tmp", GetCurrentProcessId(), GetCurrentThreadId(), counter);
-        file = CreateFileW(temporary.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_TEMPORARY,
-                           nullptr);
+        file = CreateFileW(temporary.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_TEMPORARY, nullptr);
         if (file != INVALID_HANDLE_VALUE)
         {
             break;
@@ -443,8 +441,8 @@ bool WriteFileAtomically(const std::filesystem::path& path, std::span<const std:
     }
     CloseHandle(file);
 
-    if (!written || MoveFileExW(temporary.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) ==
-                        FALSE)
+    if (!written ||
+        MoveFileExW(temporary.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) == FALSE)
     {
         DeleteFileW(temporary.c_str());
         return false;
@@ -475,8 +473,8 @@ LocalSaveError ReadProviderIdentity(const std::filesystem::path& directory, std:
     const auto magic = reader.ReadBytes(kProviderMagic.size());
     const auto version = reader.ReadU32();
     const auto length = reader.ReadU32();
-    if (!magic || std::memcmp(magic->data(), kProviderMagic.data(), kProviderMagic.size()) != 0 ||
-        !version || *version != 1 || !length || !ReadText(reader, *length, scid) || reader.Remaining() != 0)
+    if (!magic || std::memcmp(magic->data(), kProviderMagic.data(), kProviderMagic.size()) != 0 || !version ||
+        *version != 1 || !length || !ReadText(reader, *length, scid) || reader.Remaining() != 0)
     {
         return LocalSaveError::CorruptData;
     }
@@ -522,11 +520,10 @@ LocalSaveError ReadProviderIdentity(const std::filesystem::path& directory, std:
     AppendU32(bytes, static_cast<uint32_t>(state.ServiceConfigurationId.size()));
     AppendText(bytes, state.ServiceConfigurationId);
     return WriteFileAtomically(state.ProviderDirectory / L"provider.bin", bytes) ? LocalSaveError::Success
-                                                                                  : LocalSaveError::IoError;
+                                                                                 : LocalSaveError::IoError;
 }
 
-LocalSaveError LoadContainerManifest(const LocalSaveStore::State& state, std::string_view container,
-                                     Manifest& manifest)
+LocalSaveError LoadContainerManifest(const LocalSaveStore::State& state, std::string_view container, Manifest& manifest)
 {
     const auto provider = EnsureProviderDirectory(state);
     if (provider != LocalSaveError::Success)
@@ -703,7 +700,7 @@ LocalSaveError SaveManifest(const std::filesystem::path& containerDirectory, con
         return LocalSaveError::CorruptData;
     }
     return WriteFileAtomically(containerDirectory / L"manifest.bin", bytes) ? LocalSaveError::Success
-                                                                             : LocalSaveError::IoError;
+                                                                            : LocalSaveError::IoError;
 }
 
 LocalSaveError CommitUpdate(const std::shared_ptr<LocalSaveStore::State>& state, std::string_view container,
@@ -715,106 +712,105 @@ LocalSaveError CommitUpdate(const std::shared_ptr<LocalSaveStore::State>& state,
     {
         return LocalSaveError::IoError;
     }
-    return WithStoreLock(state->ProfileTitleDirectory,
-                         [&]
-                         {
-                             Manifest current;
-                             const auto loaded = LoadContainerManifest(*state, container, current);
-                             if (loaded != LocalSaveError::Success)
-                             {
-                                 return loaded;
-                             }
-                             if (current.Revision != baseRevision)
-                             {
-                                 return LocalSaveError::Conflict;
-                             }
-                             if (changes.empty())
-                             {
-                                 return LocalSaveError::Success;
-                             }
-                             if (current.Revision == std::numeric_limits<uint64_t>::max())
-                             {
-                                 return LocalSaveError::CorruptData;
-                             }
+    return WithStoreLock(
+        state->ProfileTitleDirectory,
+        [&]
+        {
+            Manifest current;
+            const auto loaded = LoadContainerManifest(*state, container, current);
+            if (loaded != LocalSaveError::Success)
+            {
+                return loaded;
+            }
+            if (current.Revision != baseRevision)
+            {
+                return LocalSaveError::Conflict;
+            }
+            if (changes.empty())
+            {
+                return LocalSaveError::Success;
+            }
+            if (current.Revision == std::numeric_limits<uint64_t>::max())
+            {
+                return LocalSaveError::CorruptData;
+            }
 
-                             Manifest next = current;
-                             for (const auto& [name, data] : changes)
-                             {
-                                 if (data)
-                                 {
-                                     const auto digest = HashBytes(*data);
-                                     if (!digest)
-                                     {
-                                         return LocalSaveError::IoError;
-                                     }
-                                     next.Blobs.insert_or_assign(name, BlobRecord{.Size = data->size(), .Hash = *digest});
-                                 }
-                                 else
-                                 {
-                                     next.Blobs.erase(name);
-                                 }
-                             }
-                             if (next.Blobs.size() > kMaximumBlobsPerContainer)
-                             {
-                                 return LocalSaveError::QuotaExceeded;
-                             }
+            Manifest next = current;
+            for (const auto& [name, data] : changes)
+            {
+                if (data)
+                {
+                    const auto digest = HashBytes(*data);
+                    if (!digest)
+                    {
+                        return LocalSaveError::IoError;
+                    }
+                    next.Blobs.insert_or_assign(name, BlobRecord{.Size = data->size(), .Hash = *digest});
+                }
+                else
+                {
+                    next.Blobs.erase(name);
+                }
+            }
+            if (next.Blobs.size() > kMaximumBlobsPerContainer)
+            {
+                return LocalSaveError::QuotaExceeded;
+            }
 
-                             uint64_t oldBytes = 0;
-                             uint64_t newBytes = 0;
-                             if (!ManifestBytes(current, oldBytes) || !ManifestBytes(next, newBytes))
-                             {
-                                 return LocalSaveError::CorruptData;
-                             }
-                             uint64_t titleBytes = 0;
-                             const auto usage = CalculateTitleUsage(state->ProfileTitleDirectory, titleBytes);
-                             if (usage != LocalSaveError::Success)
-                             {
-                                 return usage;
-                             }
-                             if (titleBytes < oldBytes)
-                             {
-                                 return LocalSaveError::CorruptData;
-                             }
-                             const uint64_t otherBytes = titleBytes - oldBytes;
-                             if (newBytes > state->Bounds.MaximumTitleBytes ||
-                                 otherBytes > state->Bounds.MaximumTitleBytes - newBytes)
-                             {
-                                 return LocalSaveError::QuotaExceeded;
-                             }
+            uint64_t oldBytes = 0;
+            uint64_t newBytes = 0;
+            if (!ManifestBytes(current, oldBytes) || !ManifestBytes(next, newBytes))
+            {
+                return LocalSaveError::CorruptData;
+            }
+            uint64_t titleBytes = 0;
+            const auto usage = CalculateTitleUsage(state->ProfileTitleDirectory, titleBytes);
+            if (usage != LocalSaveError::Success)
+            {
+                return usage;
+            }
+            if (titleBytes < oldBytes)
+            {
+                return LocalSaveError::CorruptData;
+            }
+            const uint64_t otherBytes = titleBytes - oldBytes;
+            if (newBytes > state->Bounds.MaximumTitleBytes || otherBytes > state->Bounds.MaximumTitleBytes - newBytes)
+            {
+                return LocalSaveError::QuotaExceeded;
+            }
 
-                             const auto directory = state->ProviderDirectory / L"Containers" /
-                                                    ToPathKey(*containerDigest);
-                             for (const auto& change : changes)
-                             {
-                                 const auto& data = change.second;
-                                 if (!data)
-                                 {
-                                     continue;
-                                 }
-                                 const auto found = next.Blobs.find(change.first);
-                                 if (found == next.Blobs.end())
-                                 {
-                                     CleanupUnreferencedBlobs(directory, current);
-                                     return LocalSaveError::CorruptData;
-                                 }
-                                 const auto saved = WriteContentBlob(directory, found->second.Hash, *data);
-                                 if (saved != LocalSaveError::Success)
-                                 {
-                                     CleanupUnreferencedBlobs(directory, current);
-                                     return saved;
-                                 }
-                             }
+            const auto directory = state->ProviderDirectory / L"Containers" / ToPathKey(*containerDigest);
+            for (const auto& change : changes)
+            {
+                const auto& data = change.second;
+                if (!data)
+                {
+                    continue;
+                }
+                const auto found = next.Blobs.find(change.first);
+                if (found == next.Blobs.end())
+                {
+                    CleanupUnreferencedBlobs(directory, current);
+                    return LocalSaveError::CorruptData;
+                }
+                const auto saved = WriteContentBlob(directory, found->second.Hash, *data);
+                if (saved != LocalSaveError::Success)
+                {
+                    CleanupUnreferencedBlobs(directory, current);
+                    return saved;
+                }
+            }
 
-                             ++next.Revision;
-                             const auto saved = SaveManifest(directory, next);
-                             if (saved != LocalSaveError::Success)
-                             {
-                                 CleanupUnreferencedBlobs(directory, current);
-                                 return saved;
-                             }
-                             CleanupUnreferencedBlobs(directory, next);
-                             return LocalSaveError::Success;
-                         });
+            ++next.Revision;
+            const auto saved = SaveManifest(directory, next);
+            if (saved != LocalSaveError::Success)
+            {
+                CleanupUnreferencedBlobs(directory, current);
+                return saved;
+            }
+            CleanupUnreferencedBlobs(directory, next);
+            return LocalSaveError::Success;
+        });
 }
 } // namespace
 
@@ -1058,54 +1054,50 @@ LocalSaveError LocalSaveStore::ReadBlob(std::string_view container, std::string_
     std::vector<std::byte> result;
     const std::string containerName(container);
     const std::string blobName(name);
-    const auto loaded = WithStoreLock(m_state->ProfileTitleDirectory,
-                                      [&]
-                                      {
-                                          Manifest manifest;
-                                          const auto manifestError =
-                                              LoadContainerManifest(*m_state, containerName, manifest);
-                                          if (manifestError != LocalSaveError::Success)
-                                          {
-                                              return manifestError;
-                                          }
-                                          const auto found = manifest.Blobs.find(blobName);
-                                          if (found == manifest.Blobs.end())
-                                          {
-                                              return LocalSaveError::NotFound;
-                                          }
-                                          if (found->second.Size > m_state->Bounds.MaximumUpdateBytes)
-                                          {
-                                              return LocalSaveError::CorruptData;
-                                          }
-                                          std::vector<std::byte> bytes;
-                                          LocalSaveError readError = LocalSaveError::Success;
-                                          const auto containerHash = HashName(containerName);
-                                          if (!containerHash)
-                                          {
-                                              return LocalSaveError::IoError;
-                                          }
-                                          const auto path = m_state->ProviderDirectory / L"Containers" /
-                                                            ToPathKey(*containerHash) / L"Blobs" /
-                                                            (ToPathKey(found->second.Hash) + ".blob");
-                                          if (!ReadFileBytes(path, kMaximumUpdateBytes, bytes,
-                                                             readError))
-                                          {
-                                              return readError == LocalSaveError::NotFound
-                                                         ? LocalSaveError::CorruptData
-                                                         : readError;
-                                          }
-                                          if (bytes.size() != found->second.Size)
-                                          {
-                                              return LocalSaveError::CorruptData;
-                                          }
-                                          const auto digest = HashBytes(bytes);
-                                          if (!digest || *digest != found->second.Hash)
-                                          {
-                                              return LocalSaveError::CorruptData;
-                                          }
-                                          result = std::move(bytes);
-                                          return LocalSaveError::Success;
-                                      });
+    const auto loaded =
+        WithStoreLock(m_state->ProfileTitleDirectory,
+                      [&]
+                      {
+                          Manifest manifest;
+                          const auto manifestError = LoadContainerManifest(*m_state, containerName, manifest);
+                          if (manifestError != LocalSaveError::Success)
+                          {
+                              return manifestError;
+                          }
+                          const auto found = manifest.Blobs.find(blobName);
+                          if (found == manifest.Blobs.end())
+                          {
+                              return LocalSaveError::NotFound;
+                          }
+                          if (found->second.Size > m_state->Bounds.MaximumUpdateBytes)
+                          {
+                              return LocalSaveError::CorruptData;
+                          }
+                          std::vector<std::byte> bytes;
+                          LocalSaveError readError = LocalSaveError::Success;
+                          const auto containerHash = HashName(containerName);
+                          if (!containerHash)
+                          {
+                              return LocalSaveError::IoError;
+                          }
+                          const auto path = m_state->ProviderDirectory / L"Containers" / ToPathKey(*containerHash) /
+                                            L"Blobs" / (ToPathKey(found->second.Hash) + ".blob");
+                          if (!ReadFileBytes(path, kMaximumUpdateBytes, bytes, readError))
+                          {
+                              return readError == LocalSaveError::NotFound ? LocalSaveError::CorruptData : readError;
+                          }
+                          if (bytes.size() != found->second.Size)
+                          {
+                              return LocalSaveError::CorruptData;
+                          }
+                          const auto digest = HashBytes(bytes);
+                          if (!digest || *digest != found->second.Hash)
+                          {
+                              return LocalSaveError::CorruptData;
+                          }
+                          result = std::move(bytes);
+                          return LocalSaveError::Success;
+                      });
     if (loaded == LocalSaveError::Success)
     {
         data = std::move(result);

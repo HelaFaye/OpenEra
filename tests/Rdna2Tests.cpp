@@ -110,8 +110,7 @@ TEST_CASE("Operandless VOP1 instructions never consume an extension dword", "[gr
     }
 
     // VOP1 instructions that really take SRC0 still consume a literal.
-    CHECK(Decode(std::array{0x7E00'02FFU, kLiteralValue}) ==
-          std::pair(std::string_view("v_mov_b32"), size_t{2}));
+    CHECK(Decode(std::array{0x7E00'02FFU, kLiteralValue}) == std::pair(std::string_view("v_mov_b32"), size_t{2}));
 }
 
 TEST_CASE("Memory and export instructions", "[graphics][rdna2]")

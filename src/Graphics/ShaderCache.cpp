@@ -188,8 +188,7 @@ std::shared_ptr<std::mutex> ShaderCache::Flight(const ShaderHash& hash) const
     return flight;
 }
 
-std::optional<std::vector<std::byte>> ShaderCache::FindOrCreate(const ShaderHash& hash,
-                                                                 const Generator& generate) const
+std::optional<std::vector<std::byte>> ShaderCache::FindOrCreate(const ShaderHash& hash, const Generator& generate) const
 {
     if (auto found = Find(hash))
     {
@@ -290,23 +289,24 @@ std::optional<std::vector<std::byte>> ResolveNativeShader(std::span<const std::b
         }
         if (mode == ShaderMode::Runtime)
         {
-            return cache->FindOrCreate(*hash, [&]() -> std::optional<std::vector<std::byte>>
-            {
-                auto translation = TranslateNativeShader(container);
-                if (const auto handler = UnsupportedHandler().load())
-                {
-                    for (const auto& mnemonic : translation.Unsupported)
-                    {
-                        handler(mnemonic);
-                    }
-                }
-                if (translation.Dxil.empty())
-                {
-                    std::ignore = cache->Remember(*hash, container);
-                    return std::nullopt;
-                }
-                return std::move(translation.Dxil);
-            });
+            return cache->FindOrCreate(*hash,
+                                       [&]() -> std::optional<std::vector<std::byte>>
+                                       {
+                                           auto translation = TranslateNativeShader(container);
+                                           if (const auto handler = UnsupportedHandler().load())
+                                           {
+                                               for (const auto& mnemonic : translation.Unsupported)
+                                               {
+                                                   handler(mnemonic);
+                                               }
+                                           }
+                                           if (translation.Dxil.empty())
+                                           {
+                                               std::ignore = cache->Remember(*hash, container);
+                                               return std::nullopt;
+                                           }
+                                           return std::move(translation.Dxil);
+                                       });
         }
         if (auto found = cache->Find(*hash))
         {

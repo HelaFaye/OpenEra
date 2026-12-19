@@ -174,8 +174,7 @@ void DispatchCompletionIfReady(const std::shared_ptr<AsyncCall>& call)
         return;
     }
 
-    if (queue != nullptr && TaskQueueSubmitCallback(queue, TaskQueuePort::Completion, completion.get(), invoke) ==
-                                kOk)
+    if (queue != nullptr && TaskQueueSubmitCallback(queue, TaskQueuePort::Completion, completion.get(), invoke) == kOk)
     {
         std::ignore = completion.release();
     }
