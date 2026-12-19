@@ -1,6 +1,6 @@
 # Current status — 2026-12-19
 
-This block is authoritative for current status. Older historical entries remain below for audit traceability.
+This authoritative block reflects the latest fully validated feature heads; older historical entries are retained below.
 
 ## PR #22 — aggregate integration
 - Branch `integration/all-open-prs-20261219`; head `e8bfac353779d4bb6e95e1916d9599f379332912`; base `main`.
@@ -8,17 +8,17 @@ This block is authoritative for current status. Older historical entries remain 
 - Keep as a frozen aggregate integration/CI artifact and reviewer index, not the preferred broad feature merge. Its clean-room and all-parser checklist items remain unchecked pending a full file-level review.
 
 ## PR #23 — local profile and transactional save-store
-- Branch `integration/profile-save-foundations-20261219`; latest verified head `9fb0c1caa112cb5ed6200eb5183036acab2bcc22`.
-- Exact-head [workflow #50530344771](https://github.com/HelaFaye/OpenEra/actions/runs/50530344771) passed all four jobs: MSVC + C++ Core Check/CTest, Clang-CL/CTest, clang-format/clang-tidy, and compatibility docs.
-- This commit updates the plan/progress/handoff only; its newly created head must pass its own exact-head workflow.
+- Branch `integration/profile-save-foundations-20261219`; validated head `dbdffdb4c808fff61e674af027bd408079ef79f3`.
+- Exact-head [workflow #50531334131](https://github.com/HelaFaye/OpenEra/actions/runs/50531334131) passed all four jobs: MSVC + C++ Core Check/CTest, Clang-CL/CTest, clang-format/clang-tidy, and compatibility docs.
+- This final status/handoff update is docs-only; the updated documentation head requires its own exact-head CI.
 - The profile UUID is OpenEra-local, not XUID/XUserHandle. The backend does not implement sign-in, XUser/XGameSave runtime exports, cloud/provider sync, or production long-path support.
 
 ## PR #24 — DirectStorage physical-page destinations
-- Branch `feat/dstorage-physical-pages-20261219`; pre-format-correction head `3e55006b8053b1b6f96d8bdc2424f8bc2385dd9c`; second parent/base PR #23 head `9fb0c1caa112cb5ed6200eb5183036acab2bcc22`.
-- GitHub reports PR #24 mergeable/clean. Comparing it against PR #23 shows only the expected DirectStorage source and test files.
-- Exact-head [workflow #50530382576](https://github.com/HelaFaye/OpenEra/actions/runs/50530382576): MSVC + C++ Core Check/CTest passed; Clang-CL/CTest passed; compatibility docs passed; clang-tidy passed; clang-format failed.
-- Formatter artifact [17326209784](https://github.com/HelaFaye/OpenEra/actions/runs/50530382576/artifacts/17326209784) was inspected after normalizing Windows CRLF line endings. All implementation files and `StorageShimTests.cpp` match the artifact. Three formatting differences remain in `tests/StorageTransferTests.cpp`; exact artifact formatting is applied in the follow-up commit.
-- BCPack remains unsupported. No exceptional VIctory table data is imported.
+- Branch `feat/dstorage-physical-pages-20261219`; validated head `ae61ad6fd12f175f9f97a919974647bda698c65b`; second parent/base is latest PR #23 head `dbdffdb4c808fff61e674af027bd408079ef79f3`.
+- GitHub reports PR #24 mergeable/clean. Comparison against PR #23 lists only DirectStorage source/test files.
+- Exact-head [workflow #50531426210](https://github.com/HelaFaye/OpenEra/actions/runs/50531426210) passed all four jobs: MSVC + C++ Core Check/CTest, Clang-CL/CTest, clang-format/clang-tidy, and compatibility docs.
+- The earlier formatter artifact #17326209784 was applied exactly to `tests/StorageTransferTests.cpp`; its Git blob SHA matched normalized artifact content. No runtime behavior changed in that formatting correction.
+- BCPack remains unsupported; no exceptional VIctory table data is imported.
 
 ## CONTRIBUTING compliance
 - PR #22/#23/#24 descriptions use Summary, Reviewer notes, Testing, Public references and Checklist. PR #22's clean-room and parser-coverage checklist items remain unchecked pending a full file-level review.
@@ -30,20 +30,20 @@ This block is authoritative for current status. Older historical entries remain 
 - Windows CI/synthetic tests do not prove commercial-title compatibility, FEX/Wine process start, GPU execution, or physical-device qualification.
 
 ## Documentation set
-- `docs/PORTING-PLAN.md` and this file track current state and verified CI evidence.
-- `COMPATIBILITY.md` separates the local profile/save backend from XUser/XGameSave API coverage and marks DirectStorage physical-page destinations partial.
+- `docs/PORTING-PLAN.md` and this file track current state and exact CI evidence.
+- `COMPATIBILITY.md` separates local profile/save backend from XUser/XGameSave API coverage and marks DirectStorage physical-page destinations partial.
 - `README.md` describes local profiles and partial raw/zlib DirectStorage support; BCPack remains unsupported.
-- `.github/pull_request_template.md` prompts for Public references and does not assume a local issue tracker is enabled.
+- `.github/pull_request_template.md` prompts for Public references and explains the disabled-issue-tracker limitation.
 - `AGENTS.md` records the disabled-Issues policy.
-- `docs/HANDOFF-2026-12-19.md` provides branch pointers, test evidence, limitations, and next steps.
-- `src/Kernel/StorageTransfer.h` distinguishes the Microsoft page-array contract from OpenEra's internal frame representation.
+- `docs/HANDOFF-2026-12-19.md` provides branch pointers, validation, limitations, and next steps.
+- `src/Kernel/StorageTransfer.h` distinguishes Microsoft's page-array contract from OpenEra's internal frame representation.
 
 ## Next actions
-1. Verify exact-head CI for this documentation refresh on PR #23.
-2. Carry the same documentation tree and exact formatter-artifact output into PR #24.
-3. Confirm PR #24 remains stacked on the newest PR #23 head and pass all four exact-head workflow jobs.
+1. Run exact-head CI for this final documentation refresh on PR #23.
+2. Copy the refreshed documentation into PR #24 while preserving its DirectStorage delta and second-parent relationship to PR #23.
+3. Require all four checks on the resulting exact PR #24 head before considering merge.
 4. Keep PRs #22–#24 in draft pending maintainer review; preferred order is #23 then #24.
-5. Keep XUser/XGameSave interface work blocked pending independent OpenEra evidence; keep BCPack table data excluded.
+5. Keep XUser/XGameSave interface work blocked pending independent OpenEra evidence; keep BCPack data excluded.
 
 ---
 ## 2026-12-19 — PR #23 Clang-Tidy move exception and formatting follow-up
