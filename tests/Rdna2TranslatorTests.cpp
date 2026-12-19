@@ -177,6 +177,44 @@ TEST_CASE("DS_PERMUTE_B32 and DS_BPERMUTE_B32 stay inside each wave64 half",
     CHECK(hlsl.Source.find("((v1 + 4u) >> 2u) & 31u") != std::string::npos);
 }
 
+TEST_CASE("LDS byte and signed short accesses preserve neighbouring bytes",
+           "[graphics][shaders][rdna2]")
+{
+    Program program;
+    program.Ds("ds_read_u8", 3, 1, 0, 0, 1)
+        .Ds("ds_read_i8", 4, 1, 0, 0, 2)
+        .Ds("ds_read_i16", 5, 1, 0, 0, 2)
+        .Ds("ds_write_b8", 0, 1, 2, 0, 3);
+    const auto hlsl = Translate(Ended(program), ShaderStage::Compute);
+    CHECK(hlsl.Source.find("& 3u") != std::string::npos);
+    CHECK(hlsl.Source.find("<< 24u) >> 24") != std::string::npos);
+    CHECK(hlsl.Source.find("<< 16u) >> 16") != std::string::npos);
+    CHECK(hlsl.Source.find("InterlockedCompareExchange") != std::string::npos);
+    CHECK(hlsl.Source.find("v2 & 0xFFu") != std::string::npos);
+}
+
+TEST_CASE("LDS D16 subword accesses preserve the untouched VGPR half",
+           "[graphics][shaders][rdna2]")
+{
+    Program program;
+    program.Ds("ds_read_u8_d16", 3, 1, 0, 0, 0)
+        .Ds("ds_read_u8_d16_hi", 4, 1, 0, 0, 1)
+        .Ds("ds_read_i8_d16", 5, 1, 0, 0, 2)
+        .Ds("ds_read_i8_d16_hi", 6, 1, 0, 0, 3)
+        .Ds("ds_read_u16_d16", 7, 1, 0, 0, 2)
+        .Ds("ds_read_u16_d16_hi", 8, 1, 0, 0, 2)
+        .Ds("ds_write_b8_d16_hi", 0, 1, 2, 0, 3);
+    const auto hlsl = Translate(Ended(program), ShaderStage::Compute);
+    CHECK(hlsl.Source.find("(v3 & 0xFFFF0000u)") != std::string::npos);
+    CHECK(hlsl.Source.find("(v4 & 0xFFFFu)") != std::string::npos);
+    CHECK(hlsl.Source.find("(v5 & 0xFFFF0000u)") != std::string::npos);
+    CHECK(hlsl.Source.find("(v6 & 0xFFFFu)") != std::string::npos);
+    CHECK(hlsl.Source.find("((v6 & 0xFFFFu) |") != std::string::npos);
+    CHECK(hlsl.Source.find("(v7 & 0xFFFF0000u)") != std::string::npos);
+    CHECK(hlsl.Source.find("(v8 & 0xFFFFu)") != std::string::npos);
+    CHECK(hlsl.Source.find("(v2 >> 16u)") != std::string::npos);
+}
+
 TEST_CASE("Vertex and pixel interfaces translate", "[graphics][shaders][rdna2]")
 {
     const auto vertex = Translate(FullScreenVertexShader(), ShaderStage::Vertex);
