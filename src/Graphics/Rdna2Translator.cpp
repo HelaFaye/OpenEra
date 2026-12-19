@@ -1927,7 +1927,7 @@ void Translator::EmitDs(const Decoded& decoded)
         // LDS is represented as 32-bit words. Update a subword with one CAS loop:
         // separate atomic AND/OR operations can overwrite a neighboring lane's byte/halfword.
         const bool byte = name == "ds_write_b8" || name == "ds_write_b8_d16_hi";
-        const uint32_t valueMask = byte ? 0xFFu : 0xFFFFu;
+        const std::string_view valueMask = byte ? "0xFF" : "0xFFFF";
         const std::string shift = byte ? std::format("((({} + {}u) & 3u) * 8u)", address, offset)
                                        : std::format("((({} + {}u) & 2u) * 8u)", address, offset);
         const std::string data = [&]
@@ -2005,7 +2005,7 @@ void Translator::EmitDs(const Decoded& decoded)
         std::string next;
         if (name.starts_with("ds_rsub"))
         {
-            next = std::format("{} - seen", data);
+            next = std::format("({} - seen)", data);
         }
         else if (name.starts_with("ds_inc"))
         {

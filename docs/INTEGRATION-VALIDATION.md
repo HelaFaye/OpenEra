@@ -68,3 +68,12 @@ A fresh update to this pull request is required to emit a new `pull_request` syn
 - Corrective source edits remove false `noexcept` promises where standard-library members may allocate, make forwarding/cv semantics explicit, preserve path values without ineffective moves, report best-effort cleanup failures through debugger output, and retain explicit boolean checks for Win32 APIs. Test names and the translator conditional are clarified.
 - The explicit `.Blobs = {}` map initializer was added separately in `f15543036b4a47299fbb46667b97d756a177e121`; this lint correction set is being committed on top of that exact head.
 - The run did not produce a passing lint gate. Re-run clang-format, clang-tidy, MSVC/Core Check and Clang-CL on the resulting commit before acceptance.
+
+
+## 2026-12-19 — LDS subword mask output and RTN-only return assertions
+
+- The completed VexRock exact-head Windows run [#50514525764](https://github.com/HelaFaye/VexRock/actions/runs/50514525764), which built OpenEra candidate `f15543036b4a47299fbb46667b97d756a177e121`, passed 360 of 362 CTest tests. Two failures were translator-string assertions, not runtime-on-GPU tests.
+- The subword-store code emitted equivalent decimal masks (`255u` / `65535u`) while the narrow-read regression expected the hexadecimal tokens `0xFFu` / `0xFFFFu`. The translator now formats the masks as explicit hexadecimal string tokens, and both regression cases assert that spelling consistently. The atomic masked-update logic itself is unchanged.
+- The reverse-subtract/increment/decrement case expected destination writes on the base LDS opcodes as well as the RTN forms. The GFX10 operand correction establishes that only `*_rtn_*` variants carry VDST; the test now asserts that base forms do not write a destination and that RTN forms do. Reverse-subtract output is parenthesized explicitly.
+- The exact-head OpenEra run [#50514988525](https://github.com/HelaFaye/OpenEra/actions/runs/50514988525) failed its formatting gate before clang-tidy ran. The reported formatting violations in the save-store implementation and LDS translator tests are corrected in this follow-up; clang-format, clang-tidy, MSVC/Core Check and Clang-CL require a fresh exact-head run.
+- No GPU execution, MI50, Orange Pi, D3D12, VKD3D-Proton or GameCore title qualification is implied by these host-side CTest results.

@@ -172,7 +172,8 @@ bool ReadText(OpenEra::Core::ByteReader& reader, uint32_t length, std::string& t
         return false;
     }
     bytes.clear();
-    bytes.reserve(32 + manifest.ServiceConfigurationId.size() + manifest.ContainerName.size() + (manifest.Blobs.size() * 80));
+    bytes.reserve(32 + manifest.ServiceConfigurationId.size() + manifest.ContainerName.size() +
+                  (manifest.Blobs.size() * 80));
     AppendText(bytes, kManifestMagic);
     AppendU32(bytes, kManifestVersion);
     AppendU64(bytes, manifest.Revision);
@@ -823,13 +824,14 @@ LocalSaveError CommitUpdate(const std::shared_ptr<LocalSaveStore::State>& state,
 }
 } // namespace
 
-LocalSaveStore::LocalSaveStore(const std::filesystem::path& profileTitleDirectory, std::string_view serviceConfigurationId)
+LocalSaveStore::LocalSaveStore(const std::filesystem::path& profileTitleDirectory,
+                               std::string_view serviceConfigurationId)
     : LocalSaveStore(profileTitleDirectory, serviceConfigurationId, Limits{})
 {
 }
 
-LocalSaveStore::LocalSaveStore(const std::filesystem::path& profileTitleDirectory, std::string_view serviceConfigurationId,
-                               Limits limits)
+LocalSaveStore::LocalSaveStore(const std::filesystem::path& profileTitleDirectory,
+                               std::string_view serviceConfigurationId, Limits limits)
 {
     if (!ValidName(serviceConfigurationId) || limits.MaximumUpdateBytes == 0 || limits.MaximumTitleBytes == 0 ||
         limits.MaximumUpdateBytes > kMaximumUpdateBytes || limits.MaximumTitleBytes > kMaximumTitleBytes)
@@ -900,10 +902,12 @@ LocalSaveError LocalSaveStore::CreateContainer(std::string_view name)
                              {
                                  return LocalSaveError::IoError;
                              }
-                             const Manifest empty{.Revision = 0,
-                                            .ServiceConfigurationId = m_state->ServiceConfigurationId,
-                                            .ContainerName = container,
-                                            .Blobs = {}};
+                             const Manifest empty{
+                                 .Revision = 0,
+                                 .ServiceConfigurationId = m_state->ServiceConfigurationId,
+                                 .ContainerName = container,
+                                 .Blobs = {},
+                             };
                              const auto saved = SaveManifest(directory, empty);
                              if (saved != LocalSaveError::Success)
                              {
