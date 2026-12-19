@@ -129,18 +129,20 @@ TEST_CASE("Compute shaders share LDS and wait at barriers", "[graphics][shaders]
 TEST_CASE("Legacy LDS reverse-subtract increment and decrement return old values", "[graphics][shaders][rdna2]")
 {
     Program program;
-    program.Ds("ds_rsub_u32", 3, V(1), V(2), 0, 4)
-        .Ds("ds_inc_u32", 4, V(1), V(5), 0, 8)
-        .Ds("ds_dec_u32", 5, V(1), V(6), 0, 12)
-        .Ds("ds_rsub_rtn_u32", 7, V(1), V(8), 0, 16)
-        .Ds("ds_inc_rtn_u32", 9, V(1), V(10), 0, 20)
-        .Ds("ds_dec_rtn_u32", 11, V(1), V(12), 0, 24);
+    // DS address/data fields are raw 8-bit VGPR indices, unlike VOP source codes.
+    program.Ds("ds_rsub_u32", 3, 1, 2, 0, 4)
+        .Ds("ds_inc_u32", 4, 1, 5, 0, 8)
+        .Ds("ds_dec_u32", 5, 1, 6, 0, 12)
+        .Ds("ds_rsub_rtn_u32", 7, 1, 8, 0, 16)
+        .Ds("ds_inc_rtn_u32", 9, 1, 10, 0, 20)
+        .Ds("ds_dec_rtn_u32", 11, 1, 12, 0, 24);
     const auto hlsl = Translate(Ended(program), ShaderStage::Compute, {8, 1, 1});
 
     CHECK(hlsl.Source.find("(v2 - seen)") != std::string::npos);
     CHECK(hlsl.Source.find("(seen >= v5 ? 0u : seen + 1u)") != std::string::npos);
     CHECK(hlsl.Source.find("((seen == 0u || seen > v6) ? v6 : seen - 1u)") != std::string::npos);
     CHECK(hlsl.Source.find("InterlockedCompareExchange") != std::string::npos);
+    CHECK(hlsl.Source.find("g_lds[((v1 + 4u)") != std::string::npos);
     CHECK(hlsl.Source.find("v3 = (act) ? (o) : v3;") != std::string::npos);
     CHECK(hlsl.Source.find("v4 = (act) ? (o) : v4;") != std::string::npos);
     CHECK(hlsl.Source.find("v5 = (act) ? (o) : v5;") != std::string::npos);
