@@ -1786,7 +1786,6 @@ void Translator::EmitDs(const Decoded& decoded)
     const uint32_t vdst = Bits(second, 24, 8);
     const std::string_view name = decoded.Name;
     const uint32_t offset = offset0 | (offset1 << 8);
-    const uint32_t width = m_wave64 ? 64 : 32;
     if (name == "ds_swizzle_b32")
     {
         std::string lane;
