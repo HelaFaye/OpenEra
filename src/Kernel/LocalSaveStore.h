@@ -62,7 +62,7 @@ public:
 
         Update(const Update&) = delete;
         Update& operator=(const Update&) = delete;
-        Update(Update&& other) noexcept;
+        Update(Update&& other);
         Update& operator=(Update&& other) noexcept;
 
         // A blob can be written or deleted at most once per update.
@@ -75,7 +75,7 @@ public:
 
     private:
         friend class LocalSaveStore;
-        Update(std::shared_ptr<State> state, std::string container, uint64_t revision) noexcept;
+        Update(std::shared_ptr<State> state, std::string container, uint64_t revision);
 
         std::shared_ptr<State> m_state;
         std::string m_container;
