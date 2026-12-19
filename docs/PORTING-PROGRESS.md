@@ -90,8 +90,8 @@ Update this file on each substantive porting PR with exact commit, CI URL, compl
 ## 2026-12-19 — PR #24 updated foundation and regression follow-up
 
 - Current DirectStorage branch head before the base-advance merge: `95d505f3660be41f172e37eaa6ecb5e965e5b5f9`.
-- PR #24's earlier Windows run [#50517283460](https://github.com/HelaFaye/OpenEra/actions/runs/50517283460) on an earlier head ran 343 tests per compiler configuration; one shared profile/save integration test failed at the first `CreateContainer`. The title-save directory did not yet exist when `WithStoreLock` attempted to create its lock file. The DirectStorage request tests themselves passed in that run.
-- The profile/save lock path now creates the profile-title root before opening the lock file, returning `IoError` on directory-creation failure. This is a production-path correction, not a test-only path shortening.
+- PR #24's exact-head Windows run [#50524096499](https://github.com/HelaFaye/OpenEra/actions/runs/50524096499) ran 343 tests. All four newly added DirectStorage physical-page tests passed, while the shared profile/save isolation test failed on its first `CreateContainer`. Source comparison against the passing PR #23 base showed the PR #24 copy used a much longer `Titles/sample-title` path; PR #23 deliberately uses `T/t` because the nested Windows fixture must remain below legacy `MAX_PATH`. The production profile/save files were byte-for-byte identical to PR #23 at this point.
+- Replaced the PR #24 copy of `tests/LocalProfileSaveIntegrationTests.cpp` with the exact current PR #23 fixture, including the shorter path and explicit MAX_PATH comment. The production lock path also creates its profile-title root before opening the lock file, which is retained as a defensive initialization behavior, but that was not the cause demonstrated by the failing test.
 - The PR #23 foundation's `Update` move constructor no longer claims `noexcept` when its map member can allocate. PR #24 has the equivalent correction. Redundant `inline` specifiers on in-class `static constexpr` constants were removed, and invalid-path test constants use the required `kContainer`/`kBlob` names.
 - The DirectStorage implementation adds physical-page destinations for raw and zlib output via OpenEra's PhysicalMemory Reserve/Map/Release abstraction. The page list is read when the queued request executes. BCPack remains unsupported; no exceptional VIctory table data is copied.
 - Exact-head MSVC/Core Check, Clang-CL, CTest, clang-format and clang-tidy must all pass on the updated stacked branch. No Xbox hardware or title behavior is claimed.
@@ -102,3 +102,21 @@ Update this file on each substantive porting PR with exact commit, CI URL, compl
 Exact-head Core Check and clang-tidy runs [#50522979138](https://github.com/HelaFaye/OpenEra/actions/runs/50522979138) and [#50523260218](https://github.com/HelaFaye/OpenEra/actions/runs/50523260218) rejected a map-valued `Update` move constructor: MSVC's `std::map` default/move internals can allocate a sentinel node, so simply swapping with a default-constructed map did not establish a non-throwing move. The earlier idea of marking that constructor `noexcept` was therefore not adopted.
 
 The staged changes now allocate the `ChangeMap` only in the private active-update constructor, where allocation failure is caught by `WithStoreLock`. The move constructor and move assignment transfer a `std::unique_ptr<ChangeMap>`, which is non-allocating and non-throwing. A default/inactive `Update` keeps a null map and all write/submit methods reject an inactive or null-map state. The private state/container/revision constructor remains potentially throwing, correctly reflecting its allocations.
+
+
+## 2026-12-19 — correct the shared Windows profile-save fixture
+
+The failed test log in [#50524096499](https://github.com/HelaFaye/OpenEra/actions/runs/50524096499)
+identifies the failing assertion as the first `CreateContainer("campaign")`.
+The actual branch difference was the test's nested filesystem path:
+`Titles/sample-title` on PR #24 versus `T/t` on the passing PR #23
+foundation. This is a legacy Windows `MAX_PATH` fixture constraint. The
+profile/save production files were confirmed byte-for-byte equal between the
+two branches; the four DirectStorage tests all passed.
+
+PR #24 now carries the exact `LocalProfileSaveIntegrationTests.cpp` fixture
+from PR #23 (base blob
+`53165ff0e531817c1bfae64acb4c13ae97634260`). New exact-head CI
+[#50524823759](https://github.com/HelaFaye/OpenEra/actions/runs/50524823759)
+has been queued on PR #24 head
+`bd49585604f2b7fdf9b4dc029f9909ed9d2d5d41`.
