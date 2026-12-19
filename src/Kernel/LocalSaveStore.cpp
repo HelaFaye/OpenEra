@@ -1120,7 +1120,7 @@ LocalSaveError LocalSaveStore::ReadBlob(std::string_view container, std::string_
     return loaded;
 }
 
-LocalSaveStore::Update::Update(std::shared_ptr<State> state, std::string container, uint64_t revision) noexcept
+LocalSaveStore::Update::Update(std::shared_ptr<State> state, std::string container, uint64_t revision)
     : m_state(std::move(state))
     , m_container(std::move(container))
     , m_baseRevision(revision)
@@ -1133,7 +1133,7 @@ LocalSaveStore::Update::~Update()
     Abort();
 }
 
-LocalSaveStore::Update::Update(Update&& other) noexcept
+LocalSaveStore::Update::Update(Update&& other)
     : m_state(std::move(other.m_state))
     , m_container(std::move(other.m_container))
     , m_baseRevision(other.m_baseRevision)
