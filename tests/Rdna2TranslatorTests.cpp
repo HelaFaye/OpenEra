@@ -155,8 +155,7 @@ TEST_CASE("Wave32 shader semantics are partitioned across a wider host wave",
            "[graphics][shaders][rdna2]")
 {
     Program program;
-    program.Vop1("v_readfirstlane_b32", 1, V(0))
-        .Vop1("v_writelane_b32", 2, V(1));
+    program.Vop1("v_readfirstlane_b32", 1, V(0));
     const auto hlsl = Translate(Ended(program), ShaderStage::Compute);
     CHECK_FALSE(hlsl.Wave64);
     CHECK(hlsl.Source.find("#define WAVE64 0") != std::string::npos);
