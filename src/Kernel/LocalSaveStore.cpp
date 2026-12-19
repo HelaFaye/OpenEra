@@ -602,7 +602,6 @@ LocalSaveError CalculateTitleUsage(const std::filesystem::path& root, uint64_t& 
             if (error)
             {
                 return LocalSaveError::IoError;
-
             }
             continue;
         }
@@ -832,8 +831,8 @@ LocalSaveStore::LocalSaveStore(const std::filesystem::path& profileTitleDirector
 {
 }
 
-LocalSaveStore::LocalSaveStore(const std::filesystem::path& profileTitleDirectory, std::string_view serviceConfigurationId,
-                               Limits limits)
+LocalSaveStore::LocalSaveStore(const std::filesystem::path& profileTitleDirectory,
+                               std::string_view serviceConfigurationId, Limits limits)
 {
     if (!ValidName(serviceConfigurationId) || limits.MaximumUpdateBytes == 0 || limits.MaximumTitleBytes == 0 ||
         limits.MaximumUpdateBytes > kMaximumUpdateBytes || limits.MaximumTitleBytes > kMaximumTitleBytes)
@@ -904,10 +903,12 @@ LocalSaveError LocalSaveStore::CreateContainer(std::string_view name)
                              {
                                  return LocalSaveError::IoError;
                              }
-                             const Manifest empty{.Revision = 0,
-                                            .ServiceConfigurationId = m_state->ServiceConfigurationId,
-                                            .ContainerName = container,
-                                            .Blobs = {}};
+                             const Manifest empty{
+                                 .Revision = 0,
+                                 .ServiceConfigurationId = m_state->ServiceConfigurationId,
+                                 .ContainerName = container,
+                                 .Blobs = {},
+                             };
                              const auto saved = SaveManifest(directory, empty);
                              if (saved != LocalSaveError::Success)
                              {
@@ -1137,9 +1138,10 @@ LocalSaveStore::Update::Update(Update&& other) noexcept
     , m_container(std::move(other.m_container))
     , m_baseRevision(other.m_baseRevision)
     , m_writtenBytes(other.m_writtenBytes)
-    , m_changes(std::move(other.m_changes))
     , m_active(std::exchange(other.m_active, false))
 {
+    // Swap with the default-constructed empty map; map move construction can allocate.
+    m_changes.swap(other.m_changes);
 }
 
 LocalSaveStore::Update& LocalSaveStore::Update::operator=(Update&& other) noexcept
@@ -1151,7 +1153,8 @@ LocalSaveStore::Update& LocalSaveStore::Update::operator=(Update&& other) noexce
         m_container = std::move(other.m_container);
         m_baseRevision = other.m_baseRevision;
         m_writtenBytes = other.m_writtenBytes;
-        m_changes = std::move(other.m_changes);
+        // Abort() leaves this map empty; swap transfers the transaction without allocation.
+        m_changes.swap(other.m_changes);
         m_active = std::exchange(other.m_active, false);
     }
     return *this;

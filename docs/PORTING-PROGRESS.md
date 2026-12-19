@@ -1,3 +1,10 @@
+## 2026-12-19 — PR #23 Clang-Tidy move exception and formatting follow-up
+
+- Exact PR #23 head `67bf49dc8d87f35ac9480eb62a6a20969ae47d6a` workflow [#50520247442](https://github.com/HelaFaye/OpenEra/actions/runs/50520247442) passed MSVC + C++ Core Check and the complete Clang-CL CTest suite, including the shortened profile/save integration fixture. Compatibility docs passed.
+- The remaining clang-tidy job failed on two distinct issues: clang-format violations in `LocalSaveStore.cpp`, and `bugprone-exception-escape` because moving `std::map` can allocate/throw while `Update` move operations are required to be non-throwing.
+- Removed the reported formatting defects. Reworked Update move construction and assignment to swap the change map with an empty map instead of invoking map move construction/assignment. `Abort()` clears the destination map first, and `std::map::swap` with its default equal allocator transfers the staged blob changes without allocating; this preserves transaction identity while keeping the move operations non-throwing.
+- Exact-head clang-format, clang-tidy, MSVC/Core Check and Clang-CL must be rerun. PR #24 remains stacked and awaits this base's accepted checks.
+
 
 ## 2026-12-19 — PR #23 exact-head Windows failures and follow-up
 
