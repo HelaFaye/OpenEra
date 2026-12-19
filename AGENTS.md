@@ -27,3 +27,9 @@ Repository-wide instructions for OpenEra. Follow these together with CONTRIBUTIN
 - Read existing CI workflows; verify the exact head commit and inspect failed jobs/logs. A queued workflow or source-only check is not a pass.
 - Run narrow tests first, then formatting, static analysis, full workspace tests, and platform-specific runtime validation as applicable. Windows-only changes need Windows CI or a Windows test environment.
 - Keep PORTING-PLAN.md and PORTING-PROGRESS.md accurate. Record exact commits, PRs, CI links/results, completed/failed/skipped checks, limitations, and next steps.
+
+
+## Fork-specific contribution tracking
+
+- The `HelaFaye/OpenEra` fork currently has GitHub Issues disabled (`has_issues=false`). Do not invent issue numbers or link a pull request as though it were an issue. Link related PRs and state the limitation in the PR body.
+- The upstream CONTRIBUTING requirement to announce substantial work still applies. Use the project Discord where appropriate; record a verifiable announcement link in the PR or progress document when one exists.
