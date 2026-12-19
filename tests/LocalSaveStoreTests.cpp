@@ -242,6 +242,24 @@ TEST_CASE("A corrupt provider identity marker prevents access to the save namesp
     CHECK(error == LocalSaveError::CorruptData);
 }
 
+TEST_CASE("An unmarked provider directory with existing data is not adopted", "[kernel][saves]")
+{
+    const TempFolder folder("LocalSaveUnmarkedProvider");
+    LocalSaveStore store(folder.Path() / "profile" / "title", "service-config");
+    std::filesystem::create_directories(store.ProviderDirectory());
+
+    const auto orphan = store.ProviderDirectory() / "orphan.bin";
+    {
+        std::ofstream stream(orphan, std::ios::binary | std::ios::trunc);
+        stream << "unverified save data";
+        REQUIRE(stream.good());
+    }
+
+    CHECK(store.CreateContainer("slot") == LocalSaveError::CorruptData);
+    CHECK(std::filesystem::exists(orphan));
+    CHECK_FALSE(std::filesystem::exists(store.ProviderDirectory() / L"provider.bin"));
+}
+
 TEST_CASE("The local save store detects modified content instead of returning it", "[kernel][saves]")
 {
     const TempFolder folder("LocalSaveCorruption");

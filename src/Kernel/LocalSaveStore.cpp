@@ -504,14 +504,14 @@ LocalSaveError ReadProviderIdentity(const std::filesystem::path& directory, std:
 
     // A missing marker is recoverable only for an empty provider directory.
     // Never adopt existing containers whose SCID identity cannot be verified.
-    for (std::filesystem::directory_iterator it(state.ProviderDirectory, error), end; !error && it != end;
-         it.increment(error))
-    {
-        return LocalSaveError::CorruptData;
-    }
+    const std::filesystem::directory_iterator firstEntry(state.ProviderDirectory, error);
     if (error)
     {
         return LocalSaveError::IoError;
+    }
+    if (firstEntry != std::filesystem::directory_iterator{})
+    {
+        return LocalSaveError::CorruptData;
     }
 
     std::vector<std::byte> bytes;

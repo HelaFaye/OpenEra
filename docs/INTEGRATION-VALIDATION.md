@@ -33,3 +33,10 @@ Passing these Windows checks establishes only the combined Windows build, static
 The fork-level GitHub Actions safeguard was blocking all workflows even though the repository's allowed-actions policy permitted them. Repository Actions have now been explicitly enabled through GitHub's Actions tab. The existing allowed-actions policy and workflow permission level were left unchanged.
 
 A fresh update to this pull request is required to emit a new `pull_request` synchronization event. The exact-head run and its individual gate results remain pending until GitHub reports them.
+
+## 2026-12-19 — MSVC unreachable-code diagnostic in LocalSaveStore
+
+- Exact-head run [#50513027500](https://github.com/HelaFaye/OpenEra/actions/runs/50513027500), at `529d0f7956506f3335a7c52208688757d1049d43`, configured successfully with MSVC 19.52 and C++ Core Check enabled, then failed the build on warning C4702 in `EnsureProviderDirectory`.
+- The missing-provider-marker guard returned from the first iteration of a directory-iterator loop, making the iterator increment expression unreachable under MSVC analysis. Replaced the loop with a single-entry probe that preserves the intended fail-closed behavior and reports directory iteration errors as I/O errors.
+- Added a regression test proving that an unmarked provider directory containing existing data is rejected and not adopted.
+- The failed run did not reach CTest. Clang-CL, compatibility-documentation, and static-analysis gates were still queued at the time of diagnosis. The corrected exact-head aggregate run is pending; no combined candidate pass is claimed.
