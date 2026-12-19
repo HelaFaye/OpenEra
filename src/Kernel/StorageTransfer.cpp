@@ -40,7 +40,8 @@ int32_t WritePhysicalPageDestination(PhysicalMemory& physicalMemory, std::span<c
         return kInvalidArgument;
     }
 
-    const uint64_t coveredBytes = pageOffset + static_cast<uint64_t>(data.size());
+    const uint64_t dataBytes{data.size()};
+    const uint64_t coveredBytes = pageOffset + dataBytes;
     const uint64_t pageCount = (coveredBytes / kPageBytes) + (coveredBytes % kPageBytes != 0);
     if (pageCount == 0 || pageCount > pages.size() ||
         pageCount > std::numeric_limits<size_t>::max() / kPageBytes)
@@ -48,7 +49,8 @@ int32_t WritePhysicalPageDestination(PhysicalMemory& physicalMemory, std::span<c
         return kInvalidArgument;
     }
 
-    const auto destinationPages = pages.first(static_cast<size_t>(pageCount));
+    const size_t pageCountSize{pageCount};
+    const auto destinationPages = pages.first(pageCountSize);
     for (const uint64_t page : destinationPages)
     {
         if (page == 0 || page % PhysicalMemory::kFramesPerPage != 0)
@@ -78,8 +80,10 @@ int32_t WritePhysicalPageDestination(PhysicalMemory& physicalMemory, std::span<c
             return FromWin32(error);
         }
 
-        std::span<std::byte> mapped(static_cast<std::byte*>(reservation), static_cast<size_t>(reservationBytes));
-        std::memcpy(mapped.subspan(static_cast<size_t>(pageOffset), data.size()).data(), data.data(), data.size());
+        const size_t reservationSize{reservationBytes};
+        const size_t pageOffsetSize{pageOffset};
+        const std::span<std::byte> mapped(static_cast<std::byte*>(reservation), reservationSize);
+        std::memcpy(mapped.subspan(pageOffsetSize, data.size()).data(), data.data(), data.size());
         if (!physicalMemory.Release(reservation))
         {
             return FromWin32(GetLastError());

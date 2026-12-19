@@ -17,9 +17,9 @@
 #include <new>
 #include <optional>
 #include <span>
+#include <stdexcept>
 #include <stop_token>
 #include <string>
-#include <stdexcept>
 #include <string_view>
 #include <thread>
 #include <utility>
@@ -272,17 +272,20 @@ std::string_view RequestFailure(uint64_t options) noexcept
 {
     constexpr uint64_t kPageBytes = PhysicalMemory::kPageBytes;
     const uint64_t offset = request.PageOffset & (kPageBytes - 1);
-    if (bytes > std::numeric_limits<uint64_t>::max() - offset)
+    const uint64_t byteCount{bytes};
+    if (byteCount > std::numeric_limits<uint64_t>::max() - offset)
     {
         throw std::invalid_argument("physical-page destination size overflows");
     }
-    const uint64_t covered = offset + static_cast<uint64_t>(bytes);
+    const uint64_t covered = offset + byteCount;
     const uint64_t count = covered / kPageBytes + (covered % kPageBytes != 0);
+    const size_t pageCount{count};
     const auto* const list = std::bit_cast<const volatile uint64_t*>(request.Destination);
-    std::vector<uint64_t> pages(static_cast<size_t>(count));
+    const std::span<const volatile uint64_t> pageList(list, pageCount);
+    std::vector<uint64_t> pages(pageCount);
     for (size_t index = 0; index < pages.size(); ++index)
     {
-        pages[index] = list[index];
+        pages.at(index) = pageList.subspan(index).front();
     }
     return pages;
 }
