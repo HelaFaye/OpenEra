@@ -1,6 +1,6 @@
 # OpenEra capability-porting plan
 
-Updated: 2026-12-19
+Updated: 2026-12-19 (current review snapshot)
 
 ## Goal
 
@@ -23,7 +23,7 @@ OpenEra is not a title-specific renderer fork. VIctory's game-specific hooks, bu
 
 ### 0. Integrate the existing local profile and save-store foundations
 
-**Status:** Implemented on draft [PR #23](https://github.com/HelaFaye/OpenEra/pull/23). Exact feature-head workflow [#50531334131](https://github.com/HelaFaye/OpenEra/actions/runs/50531334131) passed all four gates on commit dbdffdb4c808fff61e674af027bd408079ef79f3: MSVC + C++ Core Check/CTest, Clang-CL/CTest, clang-format/clang-tidy, and compatibility documentation.
+**Status:** Integrated on draft [PR #23](https://github.com/HelaFaye/OpenEra/pull/23), current head `f83a3efeb83c689051057b34b00fd64e198e2305`. Exact-head workflow [#50532853940](https://github.com/HelaFaye/OpenEra/actions/runs/50532853940) passed all four gates: MSVC + C++ Core Check/CTest (339/339), Clang-CL/CTest (339/339), clang-format/clang-tidy, and compatibility documentation. The underlying feature head also passed workflow [#50531334131](https://github.com/HelaFaye/OpenEra/actions/runs/50531334131).
 
 - Integrates the OpenEra-local profile catalog and transactional local save-store from focused [PR #8](https://github.com/HelaFaye/OpenEra/pull/8) and [PR #4](https://github.com/HelaFaye/OpenEra/pull/4).
 - CMake source/test registration is additive; cross-component coverage checks profile isolation and persistence.
@@ -47,7 +47,7 @@ Public references:
 
 ### 2. DirectStorage completion
 
-**Status:** Partial raw/zlib physical-page destination support is implemented on draft [PR #24](https://github.com/HelaFaye/OpenEra/pull/24), stacked on PR #23. Exact-head workflow [#50531426210](https://github.com/HelaFaye/OpenEra/actions/runs/50531426210) passed all four gates on commit ae61ad6fd12f175f9f97a919974647bda698c65b.
+**Status:** Partial raw/zlib physical-page destination support is implemented on draft [PR #24](https://github.com/HelaFaye/OpenEra/pull/24), stacked on the current PR #23 head. Current PR #24 head `aa939af9e158a6dd07f8f2d8a6e328b71e4219f3` passed all four exact-head gates in [workflow #50532906329](https://github.com/HelaFaye/OpenEra/actions/runs/50532906329): MSVC + C++ Core Check/CTest (343/343), Clang-CL/CTest (343/343), clang-format/clang-tidy, and compatibility documentation. The underlying feature head also passed [workflow #50531426210](https://github.com/HelaFaye/OpenEra/actions/runs/50531426210).
 
 - Raw and zlib output can be written to physical-page destinations through OpenEra's PhysicalMemory Reserve/Map/Release abstraction. Ordinary address destinations retain their existing path.
 - Microsoft Learn documents the request contract: a destination page array identifies 64-KiB physical pages allocated with XMemAllocatePhysicalPages; DestinationPageOffset is a byte offset into the first 64-KiB page; DestinationIsPhysicalPages selects this representation.
@@ -87,6 +87,12 @@ Reuse algorithms and tests only after mapping them onto OpenEra's D3D12 wrappers
 - Consider deterministic frame capture/replay after OpenEra renders representative frames reliably.
 - Expand XPackage, offline networking, GameInput, and remaining system APIs from public behavior or independent observations.
 - Keep compatibility reporting synchronized with implemented and tested behavior.
+
+### 6. Separation from SixEra
+
+**Status:** Documented on draft [OpenEra PR #25](https://github.com/HelaFaye/OpenEra/pull/25), with the current boundary handoff at [HANDOFF-SIXERA-BOUNDARY-2026-12-19.md](https://github.com/HelaFaye/OpenEra/blob/docs/sixera-boundary-handoff-20261219/docs/HANDOFF-SIXERA-BOUNDARY-2026-12-19.md).
+
+SixEra is a separate GTA VI-focused implementation targeting full viable VIctory parity on an OpenEra-derived foundation. It does not change OpenEra's original contribution policy. No wholesale merge, cherry-pick, VIctory submodule dependency, undocumented title mapping or exceptional BCPack table is authorized for OpenEra. Any generally useful backport must be independently justified under the original clean-room and licensing rules. The OpenEra fork has GitHub Issues disabled; use focused PRs for tracking rather than instructing contributors to open an issue.
 
 ## Exit criteria
 
