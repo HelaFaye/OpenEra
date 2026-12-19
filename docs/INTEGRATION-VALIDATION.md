@@ -59,3 +59,12 @@ A fresh update to this pull request is required to emit a new `pull_request` syn
 - The map now has an explicit `.Blobs = {}` designated initializer. This is a warning-as-error compatibility correction with no intended persistence semantic change; the default map is empty for a newly created container manifest.
 - Exact-head run [#50514228902](https://github.com/HelaFaye/OpenEra/actions/runs/50514228902) on `c3d34e33aef9ee656981df2ceb6b56d99b1b41a5` was queued and is superseded by the new commit because the Clang-CL failure is known. The a70 PR event run [#50513669661](https://github.com/HelaFaye/OpenEra/actions/runs/50513669661) was automatically cancelled after the integration branch advanced; its compatibility-doc job passed, but it provides no completed compiler gate.
 - A new exact-head aggregate run is required for the corrected revision. No combined build/test pass is claimed.
+
+
+## 2026-12-19 — Clang-Tidy diagnostics and source corrections
+
+- The clang-tidy job in [run #50513027500](https://github.com/HelaFaye/OpenEra/actions/runs/50513027500), at `529d0f7956506f3335a7c52208688757d1049d43`, failed with warnings-as-errors across the combined candidate. Findings covered an incorrectly `noexcept` shader-cache constructor, nested conditional selection in the LDS translator, forwarding-reference invocation and const-correctness in profile/save locking, unnecessary path moves/value copies, non-const file-size casts, math-parenthesis clarity, nested conditional flow, best-effort cleanup with an empty catch, redundant `inline` on static constexpr members, unnamed move parameters, memory-registry initialization inside a noexcept boundary, and a BOOL-to-bool conversion.
+- The same log identified two test constants with incorrect constexpr naming. These were local naming issues, not path-validation behavior.
+- Corrective source edits remove false `noexcept` promises where standard-library members may allocate, make forwarding/cv semantics explicit, preserve path values without ineffective moves, report best-effort cleanup failures through debugger output, and retain explicit boolean checks for Win32 APIs. Test names and the translator conditional are clarified.
+- The explicit `.Blobs = {}` map initializer was added separately in `f15543036b4a47299fbb46667b97d756a177e121`; this lint correction set is being committed on top of that exact head.
+- The run did not produce a passing lint gate. Re-run clang-format, clang-tidy, MSVC/Core Check and Clang-CL on the resulting commit before acceptance.

@@ -41,7 +41,7 @@ inline constexpr std::string_view kTranslationFolder = "Dxil3";
 class ShaderCache
 {
 public:
-    explicit ShaderCache(std::filesystem::path directory) noexcept
+    explicit ShaderCache(std::filesystem::path directory)
         : m_directory(std::move(directory))
     {
     }

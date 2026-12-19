@@ -158,19 +158,19 @@ TEST_CASE("Hashed container and blob names cannot escape the save directory", "[
 {
     const TempFolder folder("LocalSaveNames");
     LocalSaveStore store(folder.Path() / "profile" / "title", "service-config");
-    constexpr std::string_view container = "../../../../escape-container";
-    constexpr std::string_view blob = "../../../../escape-blob.bin";
-    REQUIRE(store.CreateContainer(container) == LocalSaveError::Success);
+    constexpr std::string_view kContainer = "../../../../escape-container";
+    constexpr std::string_view kBlob = "../../../../escape-blob.bin";
+    REQUIRE(store.CreateContainer(kContainer) == LocalSaveError::Success);
 
     LocalSaveError error = LocalSaveError::Success;
-    auto update = store.BeginUpdate(container, error);
+    auto update = store.BeginUpdate(kContainer, error);
     REQUIRE(error == LocalSaveError::Success);
     REQUIRE(update.has_value());
-    REQUIRE(update->WriteBlob(blob, Bytes("safe")) == LocalSaveError::Success);
+    REQUIRE(update->WriteBlob(kBlob, Bytes("safe")) == LocalSaveError::Success);
     REQUIRE(update->Submit() == LocalSaveError::Success);
 
     std::vector<std::byte> loaded;
-    CHECK(store.ReadBlob(container, blob, loaded) == LocalSaveError::Success);
+    CHECK(store.ReadBlob(kContainer, kBlob, loaded) == LocalSaveError::Success);
     CHECK(loaded == Bytes("safe"));
     CHECK_FALSE(std::filesystem::exists(folder.Path() / "escape-container"));
     CHECK_FALSE(std::filesystem::exists(folder.Path() / "escape-blob.bin"));

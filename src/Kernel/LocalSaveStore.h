@@ -40,9 +40,9 @@ enum class LocalSaveError : uint8_t
 class LocalSaveStore
 {
 public:
-    inline static constexpr uint64_t kMaximumUpdateBytes = uint64_t{16} << 20;
-    inline static constexpr uint64_t kMaximumTitleBytes = uint64_t{256} << 20;
-    inline static constexpr size_t kMaximumNameBytes = 128;
+    static constexpr uint64_t kMaximumUpdateBytes = uint64_t{16} << 20;
+    static constexpr uint64_t kMaximumTitleBytes = uint64_t{256} << 20;
+    static constexpr size_t kMaximumNameBytes = 128;
 
     struct Limits
     {
@@ -62,8 +62,8 @@ public:
 
         Update(const Update&) = delete;
         Update& operator=(const Update&) = delete;
-        Update(Update&&) noexcept;
-        Update& operator=(Update&&) noexcept;
+        Update(Update&& other);
+        Update& operator=(Update&& other);
 
         // A blob can be written or deleted at most once per update.
         [[nodiscard]] LocalSaveError WriteBlob(std::string_view name, std::span<const std::byte> data);
@@ -88,8 +88,9 @@ public:
     // The SCID is used only to isolate local namespaces. It does not assert that
     // the SCID is registered with Xbox services. Limits may be lowered for tests
     // or host policy, but cannot exceed the documented defaults.
-    LocalSaveStore(std::filesystem::path profileTitleDirectory, std::string_view serviceConfigurationId);
-    LocalSaveStore(std::filesystem::path profileTitleDirectory, std::string_view serviceConfigurationId, Limits limits);
+    LocalSaveStore(const std::filesystem::path& profileTitleDirectory, std::string_view serviceConfigurationId);
+    LocalSaveStore(const std::filesystem::path& profileTitleDirectory, std::string_view serviceConfigurationId,
+                   Limits limits);
 
     [[nodiscard]] const std::filesystem::path& ProviderDirectory() const noexcept;
     [[nodiscard]] Limits GetLimits() const noexcept;

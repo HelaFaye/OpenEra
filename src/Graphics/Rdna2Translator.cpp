@@ -1930,9 +1930,18 @@ void Translator::EmitDs(const Decoded& decoded)
         const uint32_t valueMask = byte ? 0xFFu : 0xFFFFu;
         const std::string shift = byte ? std::format("((({} + {}u) & 3u) * 8u)", address, offset)
                                        : std::format("((({} + {}u) & 2u) * 8u)", address, offset);
-        const std::string data = name == "ds_write_b8_d16_hi"    ? std::format("({} >> 16u)", Vgpr(data0))
-                                 : name == "ds_write_b16_d16_hi" ? std::format("({} >> 16)", Vgpr(data0))
-                                                                 : Vgpr(data0);
+        const std::string data = [&]
+        {
+            if (name == "ds_write_b8_d16_hi")
+            {
+                return std::format("({} >> 16u)", Vgpr(data0));
+            }
+            if (name == "ds_write_b16_d16_hi")
+            {
+                return std::format("({} >> 16)", Vgpr(data0));
+            }
+            return Vgpr(data0);
+        }();
         Line(std::format("if (act) {{ uint s = {}; uint mask = ({}u << s); uint data = ({} & {}u) << s; "
                          "uint seen = {}; [loop] for (;;) {{ uint prior; "
                          "InterlockedCompareExchange({}, seen, (seen & ~mask) | data, prior); "

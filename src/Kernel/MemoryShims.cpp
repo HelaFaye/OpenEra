@@ -712,7 +712,7 @@ struct DefaultAllocations
     std::map<uintptr_t, void*> Blocks;
 };
 
-DefaultAllocations& DefaultAllocationRegistry() noexcept
+DefaultAllocations& DefaultAllocationRegistry()
 {
     static DefaultAllocations registry;
     return registry;
@@ -772,7 +772,7 @@ PVOID WINAPI XMemAllocDefaultShim(SIZE_T size, ULONG64 attributes) noexcept
     }
     // Aligned past the heap block's start, which is kept just below.
     const uint64_t user = (std::bit_cast<uint64_t>(block) + alignment) & ~(alignment - 1);
-    const PVOID address = std::bit_cast<PVOID>(user);
+    auto address = std::bit_cast<PVOID>(user);
     if (!RememberDefaultAllocation(address, block))
     {
         HeapFree(GetProcessHeap(), 0, block);
@@ -804,7 +804,7 @@ VOID WINAPI XMemFreeDefaultShim(PVOID address, ULONG64 attributes) noexcept
         }
         return;
     }
-    if (!HeapFree(GetProcessHeap(), 0, block))
+    if (HeapFree(GetProcessHeap(), 0, block) == FALSE)
     {
         Core::DefaultLogger().Log(Core::LogLevel::Warn, "XMemFreeDefault: HeapFree rejected a registered allocation");
     }
