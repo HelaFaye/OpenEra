@@ -893,7 +893,8 @@ LocalSaveError LocalSaveStore::CreateContainer(std::string_view name)
                              }
                              Manifest empty{.Revision = 0,
                                             .ServiceConfigurationId = m_state->ServiceConfigurationId,
-                                            .ContainerName = container};
+                                            .ContainerName = container,
+                                            .Blobs = {}};
                              const auto saved = SaveManifest(directory, empty);
                              if (saved != LocalSaveError::Success)
                              {

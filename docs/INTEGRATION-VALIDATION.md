@@ -1,7 +1,7 @@
 # Combined integration validation
 
 **Candidate reviewed:** `integration/all-open-prs-20261219`  
-**Candidate source revision before this record:** `a70adbc9a7102c4b1cacf2f3f44c8deecdd37802`  
+**Current candidate source revision:** `c3d34e33aef9ee656981df2ceb6b56d99b1b41a5`  
 **Target:** Windows x64 OpenEra runtime and tests.
 
 This document tracks validation of the combined OpenEra candidate. Testing individual feature revisions is useful, but it does not replace building and testing their combined tree.
@@ -18,8 +18,8 @@ This document tracks validation of the combined OpenEra candidate. Testing indiv
 ## Current evidence at the start of this gate
 
 - PR #22 is open as a draft and targets `main`.
-- The candidate contains 128 commits ahead of `main`, zero behind, and 23 changed files at the reviewed source revision.
-- GitHub reported the PR mergeable, but no Actions runs or check-runs were visible for the exact candidate source revision when this record was prepared.
+- The current draft PR #22 contains 133 commits ahead of `main`, zero behind, and 24 changed files at the current head.
+- Repository Actions were explicitly enabled. Exact-head PR runs are now being recorded below; runs on earlier heads do not qualify later source revisions.
 - VexRock's candidate CI validates separately pinned OpenEra commits. Those jobs do not substitute for the combined-tree build and tests.
 
 ## Acceptance rule
@@ -49,3 +49,13 @@ A fresh update to this pull request is required to emit a new `pull_request` syn
 - Added paired positive/negative regression checks for destination writes across SUB, RSUB, INC/DEC, MSKOR, CMPST, and the generic ADD atomic path.
 - References: [AMD RDNA 2 ISA Reference Guide, §12.13](https://www.amd.com/content/dam/amd/en/documents/radeon-tech-docs/instruction-set-architectures/rdna2-shader-instruction-set-architecture.pdf); [LLVM 22 GFX10 assembler syntax](https://rocmdocs.amd.com/projects/llvm-project/en/latest/LLVM/llvm/html/AMDGPU/AMDGPUAsmGFX1030.html). This review uses public documentation only; no external implementation code was copied.
 - Aggregate CI [#50513669661](https://github.com/HelaFaye/OpenEra/actions/runs/50513669661) on the prior formatted head `a70adbc9a7102c4b1cacf2f3f44c8deecdd37802` was queued/starting while the correction was prepared. It is not cancelled; this follow-up requires exact-head validation.
+
+
+## 2026-12-19 — Combined candidate MSVC and Clang-CL corrections
+
+- Run [#50513027500](https://github.com/HelaFaye/OpenEra/actions/runs/50513027500), head `529d0f7956506f3335a7c52208688757d1049d43`, completed compatibility documentation successfully. MSVC + C++ Core Check configured successfully but failed on C4702 in the provider-directory scan. Clang-CL configured successfully but failed on `Manifest empty` due to `-Wmissing-designated-field-initializers` for `Blobs`. Neither compiler job reached CTest.
+- The C4702 control-flow fix and regression test were committed in `a70adbc9a7102c4b1cacf2f3f44c8deecdd37802`.
+- The subsequent public-ISA/LLVM syntax review commit `c3d34e33aef9ee656981df2ceb6b56d99b1b41a5` corrected LDS atomic destination writes so only `*_rtn_*` variants publish VDST, and strengthened paired positive/negative tests. This is the combined candidate's current revision before the explicit map-initializer correction.
+- The map now has an explicit `.Blobs = {}` designated initializer. This is a warning-as-error compatibility correction with no intended persistence semantic change; the default map is empty for a newly created container manifest.
+- Exact-head run [#50514228902](https://github.com/HelaFaye/OpenEra/actions/runs/50514228902) on `c3d34e33aef9ee656981df2ceb6b56d99b1b41a5` was queued and is superseded by the new commit because the Clang-CL failure is known. The a70 PR event run [#50513669661](https://github.com/HelaFaye/OpenEra/actions/runs/50513669661) was automatically cancelled after the integration branch advanced; its compatibility-doc job passed, but it provides no completed compiler gate.
+- A new exact-head aggregate run is required for the corrected revision. No combined build/test pass is claimed.
