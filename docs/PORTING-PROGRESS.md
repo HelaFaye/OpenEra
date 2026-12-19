@@ -96,3 +96,9 @@ Update this file on each substantive porting PR with exact commit, CI URL, compl
 - The DirectStorage implementation adds physical-page destinations for raw and zlib output via OpenEra's PhysicalMemory Reserve/Map/Release abstraction. The page list is read when the queued request executes. BCPack remains unsupported; no exceptional VIctory table data is copied.
 - Exact-head MSVC/Core Check, Clang-CL, CTest, clang-format and clang-tidy must all pass on the updated stacked branch. No Xbox hardware or title behavior is claimed.
 - The profile/save foundation branch is now at `61b7186e9409aaa18bc5af1c4036a2a602d7f598`; this PR branch must contain it as a merge parent before it can be reviewed as a clean stack.
+
+## 2026-12-19 — make Update move construction genuinely non-throwing
+
+Exact-head Core Check and clang-tidy runs [#50522979138](https://github.com/HelaFaye/OpenEra/actions/runs/50522979138) and [#50523260218](https://github.com/HelaFaye/OpenEra/actions/runs/50523260218) rejected a map-valued `Update` move constructor: MSVC's `std::map` default/move internals can allocate a sentinel node, so simply swapping with a default-constructed map did not establish a non-throwing move. The earlier idea of marking that constructor `noexcept` was therefore not adopted.
+
+The staged changes now allocate the `ChangeMap` only in the private active-update constructor, where allocation failure is caught by `WithStoreLock`. The move constructor and move assignment transfer a `std::unique_ptr<ChangeMap>`, which is non-allocating and non-throwing. A default/inactive `Update` keeps a null map and all write/submit methods reject an inactive or null-map state. The private state/container/revision constructor remains potentially throwing, correctly reflecting its allocations.
