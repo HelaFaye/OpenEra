@@ -126,6 +126,22 @@ TEST_CASE("Compute shaders share LDS and wait at barriers", "[graphics][shaders]
     CHECK(hlsl.Source.find("GroupMemoryBarrierWithGroupSync") != std::string::npos);
 }
 
+TEST_CASE("LDS byte and signed short accesses preserve neighbouring bytes",
+           "[graphics][shaders][rdna2]")
+{
+    Program program;
+    program.Ds("ds_read_u8", 3, 1, 0, 0, 1)
+        .Ds("ds_read_i8", 4, 1, 0, 0, 2)
+        .Ds("ds_read_i16", 5, 1, 0, 0, 2)
+        .Ds("ds_write_b8", 0, 1, 2, 0, 3);
+    const auto hlsl = Translate(Ended(program), ShaderStage::Compute);
+    CHECK(hlsl.Source.find("& 3u") != std::string::npos);
+    CHECK(hlsl.Source.find("<< 24u) >> 24") != std::string::npos);
+    CHECK(hlsl.Source.find("<< 16u) >> 16") != std::string::npos);
+    CHECK(hlsl.Source.find("InterlockedCompareExchange") != std::string::npos);
+    CHECK(hlsl.Source.find("v2 & 0xFFu") != std::string::npos);
+}
+
 TEST_CASE("Vertex and pixel interfaces translate", "[graphics][shaders][rdna2]")
 {
     const auto vertex = Translate(FullScreenVertexShader(), ShaderStage::Vertex);
