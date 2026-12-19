@@ -126,6 +126,20 @@ TEST_CASE("Compute shaders share LDS and wait at barriers", "[graphics][shaders]
     CHECK(hlsl.Source.find("GroupMemoryBarrierWithGroupSync") != std::string::npos);
 }
 
+TEST_CASE("Masked LDS OR atomics preserve unmasked bits and return old values only for rtn", "[graphics][shaders][rdna2]")
+{
+    Program program;
+    program.Ds("ds_mskor_b32", 4, V(1), V(2), V(3), 4)
+        .Ds("ds_mskor_rtn_b32", 5, V(1), V(6), V(7), 8);
+    const auto hlsl = Translate(Ended(program), ShaderStage::Compute, {8, 1, 1});
+
+    CHECK(hlsl.Source.find("InterlockedCompareExchange") != std::string::npos);
+    CHECK(hlsl.Source.find("(seen & ~v2) | v3") != std::string::npos);
+    CHECK(hlsl.Source.find("(seen & ~v6) | v7") != std::string::npos);
+    CHECK(hlsl.Source.find("v5 = (act) ? (o) : v5;") != std::string::npos);
+    CHECK(hlsl.Source.find("v4 = (act) ? (o) : v4;") == std::string::npos);
+}
+
 TEST_CASE("Vertex and pixel interfaces translate", "[graphics][shaders][rdna2]")
 {
     const auto vertex = Translate(FullScreenVertexShader(), ShaderStage::Vertex);
