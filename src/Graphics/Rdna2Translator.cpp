@@ -1885,14 +1885,15 @@ void Translator::EmitDs(const Decoded& decoded)
         }
         Line("}");
     }
-    else if (name == "ds_rsub_u32" || name == "ds_inc_u32" || name == "ds_dec_u32")
+    else if (name == "ds_rsub_u32" || name == "ds_rsub_rtn_u32" || name == "ds_inc_u32" ||
+             name == "ds_inc_rtn_u32" || name == "ds_dec_u32" || name == "ds_dec_rtn_u32")
     {
-        // These legacy DS operations always return the prior value in VDST, even
-        // though their names do not contain "_rtn".
+        // Legacy DS opcodes and their RTN variants share the same atomic update;
+        // each instruction returns the prior value in VDST.
         const std::string update =
-            name == "ds_rsub_u32" ? std::format("({} - seen)", Vgpr(data0)) :
-            name == "ds_inc_u32" ? std::format("(seen >= {} ? 0u : seen + 1u)", Vgpr(data0)) :
-                                   std::format("((seen == 0u || seen > {}) ? {} : seen - 1u)", Vgpr(data0), Vgpr(data0));
+            name.starts_with("ds_rsub") ? std::format("({} - seen)", Vgpr(data0)) :
+            name.starts_with("ds_inc") ? std::format("(seen >= {} ? 0u : seen + 1u)", Vgpr(data0)) :
+                                         std::format("((seen == 0u || seen > {}) ? {} : seen - 1u)", Vgpr(data0), Vgpr(data0));
         Line(std::format("{{ uint o = 0u; if (act) {{ uint seen = {}; [loop] for (;;) {{ uint prior; "
                          "InterlockedCompareExchange({}, seen, {}, prior); "
                          "if (prior == seen) {{ break; }} seen = prior; }} o = seen; }}",
