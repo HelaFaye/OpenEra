@@ -40,9 +40,9 @@ enum class LocalSaveError : uint8_t
 class LocalSaveStore
 {
 public:
-    inline static constexpr uint64_t kMaximumUpdateBytes = uint64_t{16} << 20;
-    inline static constexpr uint64_t kMaximumTitleBytes = uint64_t{256} << 20;
-    inline static constexpr size_t kMaximumNameBytes = 128;
+    static constexpr uint64_t kMaximumUpdateBytes = uint64_t{16} << 20;
+    static constexpr uint64_t kMaximumTitleBytes = uint64_t{256} << 20;
+    static constexpr size_t kMaximumNameBytes = 128;
 
     struct Limits
     {
@@ -62,7 +62,7 @@ public:
 
         Update(const Update&) = delete;
         Update& operator=(const Update&) = delete;
-        Update(Update&&) noexcept;
+        Update(Update&&);
         Update& operator=(Update&&) noexcept;
 
         // A blob can be written or deleted at most once per update.
