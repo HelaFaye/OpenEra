@@ -129,8 +129,9 @@ TEST_CASE("Compute shaders share LDS and wait at barriers", "[graphics][shaders]
 TEST_CASE("DS masked OR atomics translate both return modes", "[graphics][shaders][rdna2]")
 {
     Program program;
-    program.Ds("ds_mskor_b32", 4, V(1), V(2), V(3), 4)
-        .Ds("ds_mskor_rtn_b32", 5, V(1), V(6), V(7), 8);
+    // DS address/data fields are raw 8-bit VGPR indices, unlike VOP source codes.
+    program.Ds("ds_mskor_b32", 4, 1, 2, 3, 4)
+        .Ds("ds_mskor_rtn_b32", 5, 1, 6, 7, 8);
     const auto hlsl = Translate(Ended(program), ShaderStage::Compute, {8, 1, 1});
 
     CHECK(hlsl.Source.find("InterlockedCompareExchange") != std::string::npos);
