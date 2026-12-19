@@ -101,3 +101,12 @@ A fresh update to this pull request is required to emit a new `pull_request` syn
 - The follow-up commit `0578f5d1176656cc348f9cba109fa20d31a4ee44` corrected the private Update constructor to be explicitly non-throwing, fixed the move-assignment test to preserve the transaction's original container identity, and updated the LDS reverse-subtract expectation to the actual parenthesized output.
 - A final declaration check caught that the first generated header edit put `noexcept` inside the final parameter declaration. This was corrected in a separate forward-only commit before treating the candidate as buildable or updating downstream pins.
 - Exact-head CI for the corrected declaration is required; no pass is claimed for the intermediate commit.
+
+
+## Exact-head Windows validation result — 2026-12-19
+
+- Aggregate PR #22 source head tested: `360b8a41bd63a3e633e8ffb0782e08a92c7febde` (GitHub PR merge test checkout: `078c453660d7b04c42b456843091f04673ce737b`). Workflow run: `50517235374`.
+- Compatibility-doc and clang-format/clang-tidy jobs passed.
+- MSVC + C++ Core Check configured successfully and compiled most targets, then stopped on C26440 for the private move-taking `LocalSaveStore::Update` constructor. The constructor only moves `shared_ptr` and `std::string`; the declaration and definition are now explicitly `noexcept`.
+- Clang-CL built and ran 363 tests; 361 passed and two assertions failed. The ownership test expected the moved transaction to change containers, contrary to move semantics; expectations now follow the moved transaction's original container. The DS counter regression expected unparenthesized generated HLSL; the assertion now matches the translator's parenthesized subtraction expression. The checks for return-only VDST writes passed.
+- These corrections are on the updated candidate branch. A new exact-head CI result is required; no merge is authorized by this record.
