@@ -215,6 +215,31 @@ TEST_CASE("LDS D16 subword accesses preserve the untouched VGPR half",
     CHECK(hlsl.Source.find("(v2 >> 16u)") != std::string::npos);
 }
 
+TEST_CASE("Unsigned LDS subtract, reverse-subtract, increment and decrement atomics are ordered",
+           "[graphics][shaders][rdna2]")
+{
+    Program program;
+    program.Ds("ds_nop", 0, 0, 0, 0, 0)
+        .Ds("ds_sub_rtn_u32", 3, 1, 2, 0, 0)
+        .Ds("ds_sub_u32", 0, 1, 2, 0, 4)
+        .Ds("ds_rsub_rtn_u32", 4, 1, 2, 0, 8)
+        .Ds("ds_rsub_u32", 0, 1, 2, 0, 12)
+        .Ds("ds_inc_rtn_u32", 5, 1, 2, 0, 16)
+        .Ds("ds_inc_u32", 0, 1, 2, 0, 20)
+        .Ds("ds_dec_rtn_u32", 6, 1, 2, 0, 24)
+        .Ds("ds_dec_u32", 0, 1, 2, 0, 28);
+    const auto hlsl = Translate(Ended(program), ShaderStage::Compute);
+    CHECK(hlsl.Source.find("uint next = seen - v2;") != std::string::npos);
+    CHECK(hlsl.Source.find("uint next = v2 - seen;") != std::string::npos);
+    CHECK(hlsl.Source.find("seen >= v2 ? 0u : seen + 1u") != std::string::npos);
+    CHECK(hlsl.Source.find("seen == 0u || seen > v2 ? v2 : seen - 1u") != std::string::npos);
+    CHECK(hlsl.Source.find("v3 = (act) ? (o) : v3;") != std::string::npos);
+    CHECK(hlsl.Source.find("v4 = (act) ? (o) : v4;") != std::string::npos);
+    CHECK(hlsl.Source.find("v5 = (act) ? (o) : v5;") != std::string::npos);
+    CHECK(hlsl.Source.find("v6 = (act) ? (o) : v6;") != std::string::npos);
+    CHECK(hlsl.Source.find("InterlockedCompareExchange") != std::string::npos);
+}
+
 TEST_CASE("Vertex and pixel interfaces translate", "[graphics][shaders][rdna2]")
 {
     const auto vertex = Translate(FullScreenVertexShader(), ShaderStage::Vertex);
