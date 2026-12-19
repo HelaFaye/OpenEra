@@ -15,7 +15,7 @@ This is the authoritative current status for the active OpenEra workstream. Hist
 ### PR #23 — OpenEra-local profiles and transactional saves
 
 - [PR #23](https://github.com/HelaFaye/OpenEra/pull/23), branch `integration/profile-save-foundations-20261219`, current branch head `ec23cf3ea8dc7dcbac92c82d41ea742cb4a1babd` (docs-only refresh atop validated source head `f57b9560d7fbf79f43b3966111690721d7da79c1`), base `main`.
-- Open, draft and mergeable. Prior head `f83a3ef...` passed all four jobs in [workflow #50532853940](https://github.com/HelaFaye/OpenEra/actions/runs/50532853940), with 339/339 tests under both compilers. Current-head [workflow #50535214101](https://github.com/HelaFaye/OpenEra/actions/runs/50535214101) has Clang-CL (339/339), clang-format/clang-tidy and compatibility docs green; MSVC + C++ Core Check remained in progress at the last check.
+- Open, draft and mergeable. Prior head `f83a3ef...` passed all four jobs in [workflow #50532853940](https://github.com/HelaFaye/OpenEra/actions/runs/50532853940), with 339/339 tests under both compilers. Intermediate exact-head [workflow #50535214101](https://github.com/HelaFaye/OpenEra/actions/runs/50535214101) passed Clang-CL (339/339), clang-format/clang-tidy and compatibility docs, but its MSVC + C++ Core Check job was cancelled after the branch advanced. A fresh exact-head workflow is required for the final documentation snapshot.
 - Integrates the OpenEra-local persistent profile catalog and transactional save store from focused PRs [#4](https://github.com/HelaFaye/OpenEra/pull/4) and [#8](https://github.com/HelaFaye/OpenEra/pull/8), including cross-component isolation/persistence coverage.
 - Boundary: the profile UUID is OpenEra-local, not an XUID or XUserHandle. No Xbox sign-in, authenticated identity, public XUser/XGameSave export implementation, provider/cloud sync, conflict resolution or production long-path support is claimed.
 
@@ -37,6 +37,11 @@ This is the authoritative current status for the active OpenEra workstream. Hist
 ## Current stack synchronization blocker
 
 PR #24 is not synchronized with PR #23's latest branch head. The last green PR #24 run validates head `aa939af...` on base `f83a3ef...`; PR #23 has moved to `f57b956...`. The compare is 57 commits ahead and one behind, with the seven-file DirectStorage diff intact. Do not merge PR #24 until its branch contains the current PR #23 base and its own exact-head CI passes again.
+
+
+## Latest exact-head revalidation
+
+The intermediate PR #23 workflow `50535214101` did not complete: Clang-CL/CTest (339/339), clang-format/clang-tidy and compatibility-doc checks passed, while MSVC + C++ Core Check was cancelled after the branch advanced with documentation-only synchronization commits. Do not count that workflow as a full pass. The next push to this branch is a documentation-only refresh to make the final validation status explicit and trigger a fresh full exact-head run.
 
 ## DirectStorage contract and provenance boundary
 
