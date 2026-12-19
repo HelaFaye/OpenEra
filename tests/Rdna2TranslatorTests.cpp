@@ -229,7 +229,8 @@ TEST_CASE("Unsigned LDS subtract, reverse-subtract, increment and decrement atom
         .Ds("ds_dec_rtn_u32", 6, 1, 2, 0, 24)
         .Ds("ds_dec_u32", 0, 1, 2, 0, 28);
     const auto hlsl = Translate(Ended(program), ShaderStage::Compute);
-    CHECK(hlsl.Source.find("uint next = seen - v2;") != std::string::npos);
+    CHECK(hlsl.Source.find("InterlockedAdd") != std::string::npos);
+    CHECK(hlsl.Source.find("0u - v2") != std::string::npos);
     CHECK(hlsl.Source.find("uint next = v2 - seen;") != std::string::npos);
     CHECK(hlsl.Source.find("seen >= v2 ? 0u : seen + 1u") != std::string::npos);
     CHECK(hlsl.Source.find("seen == 0u || seen > v2 ? v2 : seen - 1u") != std::string::npos);
@@ -347,6 +348,21 @@ TEST_CASE("Narrow LDS reads extend and mask byte and halfword results", "[graphi
     CHECK(hlsl.Source.find("<< 16u") != std::string::npos);
     CHECK(hlsl.Source.find("v5 & 0xFFFF0000u") != std::string::npos);
     CHECK(hlsl.Source.find("v8 & 0xFFFFu") != std::string::npos);
+}
+
+TEST_CASE("DS unsigned subtraction uses native atomic add and returns the prior value only for rtn",
+           "[graphics][shaders][rdna2]")
+{
+    Program program;
+    program.Ds("ds_sub_u32", 3, 1, 2, 0, 4)
+        .Ds("ds_sub_rtn_u32", 4, 1, 5, 0, 8);
+    const auto hlsl = Translate(Ended(program), ShaderStage::Compute, {8, 1, 1});
+
+    CHECK(hlsl.Source.find("InterlockedAdd") != std::string::npos);
+    CHECK(hlsl.Source.find("0u - v2") != std::string::npos);
+    CHECK(hlsl.Source.find("0u - v5") != std::string::npos);
+    CHECK(hlsl.Source.find("v4 = (act) ? (o) : v4;") != std::string::npos);
+    CHECK(hlsl.Source.find("v3 = (act) ? (o) : v3;") == std::string::npos);
 }
 
 TEST_CASE("Vertex and pixel interfaces translate", "[graphics][shaders][rdna2]")

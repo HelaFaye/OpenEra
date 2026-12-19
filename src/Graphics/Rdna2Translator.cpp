@@ -1985,8 +1985,20 @@ void Translator::EmitDs(const Decoded& decoded)
         WriteVector(vdst, "o");
         Line("}");
     }
-    else if (name == "ds_sub_u32" || name == "ds_sub_rtn_u32" || name == "ds_rsub_u32" ||
-             name == "ds_rsub_rtn_u32" || name == "ds_inc_u32" || name == "ds_inc_rtn_u32" ||
+    else if (name == "ds_sub_u32" || name == "ds_sub_rtn_u32")
+    {
+        // Unsigned atomic subtraction is modulo 2^32; adding its two's-complement
+        // negation performs the operation atomically and returns the old word.
+        Line(std::format("{{ uint o = 0u; if (act) {{ InterlockedAdd({}, 0u - {}, o); }}", at(offset),
+                         Vgpr(data0)));
+        if (name == "ds_sub_rtn_u32")
+        {
+            WriteVector(vdst, "o");
+        }
+        Line("}");
+    }
+    else if (name == "ds_rsub_u32" || name == "ds_rsub_rtn_u32" ||
+             name == "ds_inc_u32" || name == "ds_inc_rtn_u32" ||
              name == "ds_dec_u32" || name == "ds_dec_rtn_u32")
     {
         const bool returns = name.find("_rtn_") != std::string_view::npos;
