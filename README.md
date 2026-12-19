@@ -56,7 +56,7 @@ OpenEra bridges the differences between the GameCore environment and standard Wi
 | **Loader** | Loads the title's executable and its own DLLs with OpenEra's PE loader, and binds imports to title modules, OpenEra shims or the host's Windows DLLs. Anything unimplemented becomes a recorded stub. |
 | **Kernel & System Modules** | Reimplements the console system modules titles import, mapping compatible functions onto desktop Windows and shimming the rest: memory, threading, files and the Gaming Runtime. |
 | **Graphics (D3D12.x → D3D12)** | Maps Xbox Direct3D 12 extensions onto desktop Direct3D 12, recompiles RDNA2 shader code to DXIL and detiles console texture layouts. |
-| **Storage** | Redirects title paths to the title folder through a copy-on-write layer, so the original files are never modified, and handles DirectStorage requests. |
+| **Storage** | Redirects title paths to the title folder through a copy-on-write layer, so the original files are never modified. DirectStorage includes file/memory requests and a partial raw/zlib physical-page destination path; BCPack remains unsupported. |
 | **Audio** | Redirects XMA2 hardware audio decoding to a host decoder. |
 | **Input & System Services** | Maps Xbox Gaming Runtime Services and controller protocols to Windows `Gaming.Input` / XInput. |
 
@@ -74,9 +74,10 @@ OpenEra is in **early development**. No commercial titles run yet.
 | PE/DLL loader & import resolver | `Loader` | 🟡 In progress | Loads the title and its own DLLs, links them to each other, to shims and to host Windows DLLs, registers their unwind data so exceptions work, and starts them (static TLS, TLS callbacks, DllMain and the entry point). |
 | Run an unpacked title folder | `App` | ✅ Done | `openera run` reads `MicrosoftGame.config` and starts the title. |
 | Console system modules | `Kernel` | 🟡 In progress | Shim framework and unimplemented-call registry in place; module mapping and API shims next. |
+| Local profiles and save backend | `Kernel` | 🟡 In progress | OpenEra-local profile UUIDs and transactional on-disk saves; not XUser sign-in or XGameSave cloud/provider synchronization. |
 | Direct3D 12.x translation | `Graphics` | 🟡 In progress | Desktop DXGI / Direct3D 12 run natively on the NVIDIA or AMD GPU (`--gpu` to choose). D3D12.x COM wrappers, command list translation and presentation next. |
 | Shader recompiler | `Graphics` | 🟡 In progress | RDNA2 shader code to DXIL, through HLSL and the DirectX Shader Compiler. Shaders don't read memory or textures yet. |
-| Storage | `Kernel` | 🟡 In progress | Copy-on-write layer over the title folder: the title's writes go to a per-title overlay, so its folder is never modified. Console path redirection and DirectStorage next. |
+| Storage | `Kernel` | 🟡 In progress | Copy-on-write overlay; path redirection remains incomplete. DirectStorage physical-page destinations support raw/zlib in review; BCPack remains unsupported. |
 | Controller input | `Input` | ⚪ Planned | GameInput gamepad mapping. |
 | Audio subsystem | `Audio` | ⚪ Planned | XMA2 decoding and audio endpoint mapping. |
 | XVD / XVC container parser | `Loader` | ✅ Done | Header validation, section layout and XVC region table. Unencrypted only; not needed for M1. |

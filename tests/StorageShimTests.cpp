@@ -236,7 +236,7 @@ TEST_CASE("DirectStorage raw physical-page requests complete through the registe
           "[storage][physical][shim]")
 {
     constexpr std::array kSource = {std::byte{0x10}, std::byte{0x11}, std::byte{0x12}, std::byte{0x13},
-                                   std::byte{0x14}, std::byte{0x15}, std::byte{0x16}, std::byte{0x17}};
+                                    std::byte{0x14}, std::byte{0x15}, std::byte{0x16}, std::byte{0x17}};
     CheckPhysicalPageRequest(kSource, kSource, false, 8, 8);
 }
 

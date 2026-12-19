@@ -23,7 +23,7 @@ OpenEra is not to become a title-specific renderer fork. VIctory's game-specific
 
 ### 0. Integrate the existing local profile and save-store foundations
 
-**Status:** Implemented on draft PR #23; exact-head Windows CI passed on the current pre-documentation source head. Review and documentation-commit CI remain outstanding.
+**Status:** Implemented on draft PR #23. Exact-head workflow #50528437466 passed all four gates on head 94e48a0d2f6069d0a3ca714c72f24d60de7393de. Subsequent README/PR-template edits advance the branch; the newest documentation head must pass its own exact-head workflow.
 
 - Combine the existing OpenEra-local profile catalog and transactional save-store changes on a review branch without rewriting the source PR history.
 - Keep CMake source/test registration additive and run both feature test suites together.
@@ -57,21 +57,23 @@ Public references:
 
 ### 2. DirectStorage completion
 
-**Status:** Physical-page destination candidate implemented on draft PR #24; branch-base reconciliation and exact-current-head Windows CI are required. BCPack remains unsupported.
+**Status:** Partial physical-page destination support is implemented on draft PR #24. The stacked branch has been reconciled to the latest PR #23 base and GitHub reports it mergeable. Its first exact-head run after reconciliation passed both Windows build/test jobs, compatibility docs and clang-tidy; clang-format failed in two test files.
 
-- Preserve OpenEra's existing queue, file-read, and zlib paths.
-- PR #24 adds raw and zlib-compressed writes to physical-page destinations through OpenEra's existing `PhysicalMemory` Reserve/Map/Release abstraction.
-- The request's destination page array is snapshotted when the submitted request executes, not when it is enqueued; the byte offset is within the first 64-KiB page.
-- Microsoft documents the destination page array entries as 64-KiB page numbers and the first-page offset as a byte offset. The internal multiple-of-16 check is an OpenEra implementation invariant: its `PhysicalMemory` allocator represents each 64-KiB page using sixteen 4-KiB frame units. Do not describe that internal encoding as a separately documented Microsoft/XMem ABI rule.
-- BCPack requests remain explicitly unsupported. Do not import VIctory's exceptional BCPack table data; review algorithm source and data provenance separately before any future implementation.
-- PR #24 tests cross-page writes, surrounding-byte preservation, invalid/misaligned/unallocated pages, insufficient page lists, offset validation, and shim-level raw/zlib request completion.
-- Keep scheduler/priority changes out until semantics are independently grounded and measured.
+- Preserve OpenEra's existing queue, file-read and zlib paths.
+- PR #24 adds raw and zlib-compressed writes to physical-page destinations through OpenEra's existing PhysicalMemory Reserve/Map/Release abstraction.
+- The destination page list is read when the submitted request executes; the request byte offset is relative to its first 64-KiB page.
+- Microsoft documents the array entries as 64-KiB page numbers. OpenEra internally represents each 64-KiB page using sixteen 4-KiB frame units; the multiple-of-16 check is an OpenEra PhysicalMemory invariant, not a separate documented Microsoft/XMem ABI encoding.
+- BCPack remains unsupported. Do not import VIctory's exceptional BCPack table data; review any future algorithm and data provenance separately.
+- Tests cover cross-page writes, preserved surrounding bytes, malformed/unallocated page lists, insufficient page arrays, offsets, and queue-shim raw/zlib requests.
+- GitHub formatter artifact 17325149620 from workflow 50528527008 confirms that StorageShims.cpp, StorageTransfer.cpp and StorageTransfer.h already match the formatted output; only tests/StorageShimTests.cpp and tests/StorageTransferTests.cpp need formatting-only corrections.
 
 Public references:
-- Microsoft Learn, [DSTORAGE_REQUEST](https://learn.microsoft.com/en-us/gaming/gdk/docs/reference/system/dstorage/structs/dstorage_request?view=gdk-2604).
-- Microsoft Learn, [DirectStorage overview](https://learn.microsoft.com/en-us/gaming/gdk/docs/features/console/storage/directstorage/directstorage-overview?view=gdk-2604).
-- Microsoft Learn, [DSTORAGE_REQUEST_OPTIONS](https://learn.microsoft.com/en-us/gaming/gdk/docs/reference/system/dstorage/structs/dstorage_request_options?view=gdk-2604).
-- OpenEra's own `src/Kernel/PhysicalMemory.h/.cpp` and `src/Kernel/MemoryShims.cpp` define the local 64-KiB page / 4-KiB frame representation and allocate/map/free behavior.
+- Microsoft Learn, https://learn.microsoft.com/en-us/gaming/gdk/docs/reference/system/dstorage/structs/dstorage_request?view=gdk-2604
+- Microsoft Learn, https://learn.microsoft.com/en-us/gaming/gdk/docs/features/console/storage/directstorage/directstorage-overview?view=gdk-2604
+- Microsoft Learn, https://learn.microsoft.com/en-us/gaming/gdk/docs/reference/system/dstorage/structs/dstorage_request_options?view=gdk-2604
+- OpenEra's src/Kernel/PhysicalMemory.h/.cpp and src/Kernel/MemoryShims.cpp define the local page/frame representation and allocation/map/free paths.
+
+Exact reconciled-head workflow 50528527008 (head ec02362ab7ad21146ff866202d77c284ac6db488; base PR #23 head 94e48a0d2f6069d0a3ca714c72f24d60de7393de): MSVC + C++ Core Check/CTest passed; Clang-CL/CTest passed; compatibility docs passed; clang-tidy passed; clang-format failed. Apply the two test-file corrections and rerun all gates on the final synchronized head. PR #24 remains draft.
 
 ### 3. XMA2 audio
 
