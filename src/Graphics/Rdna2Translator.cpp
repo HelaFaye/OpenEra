@@ -1858,39 +1858,48 @@ void Translator::EmitDs(const Decoded& decoded)
         Line("}");
     }
     else if (name == "ds_read_u8" || name == "ds_read_i8" || name == "ds_read_i16" ||
-             name == "ds_read_u16" || name == "ds_read_u16_d16_hi")
+             name == "ds_read_u16" || name == "ds_read_u8_d16" || name == "ds_read_u8_d16_hi" ||
+             name == "ds_read_i8_d16" || name == "ds_read_i8_d16_hi" || name == "ds_read_u16_d16" ||
+             name == "ds_read_u16_d16_hi" || name == "ds_read_u16_d16_hi")
     {
-        if (name == "ds_read_u8" || name == "ds_read_i8")
+        const bool packedD16 = name.ends_with("_d16") || name.ends_with("_d16_hi");
+        const bool highHalf = name.ends_with("_hi");
+        const bool byteRead = name == "ds_read_u8" || name == "ds_read_i8" ||
+                              name.starts_with("ds_read_u8_d16") || name.starts_with("ds_read_i8_d16");
+        const bool signedRead = name == "ds_read_i8" || name == "ds_read_i16" ||
+                                name.starts_with("ds_read_i8_d16");
+        const auto raw = byteRead
+                             ? std::format("(({} >> ((({} + {}u) & 3u) * 8u)) & 0xFFu)", at(offset), address, offset)
+                             : std::format("(({} >> ((({} + {}u) & 2u) * 8u)) & 0xFFFFu)", at(offset), address, offset);
+        std::string value = raw;
+        if (signedRead)
         {
-            const auto byte = std::format("(({} >> ((({} + {}u) & 3u) * 8u)) & 0xFFu)", at(offset), address, offset);
-            const auto value = name == "ds_read_i8" ? std::format("uint(int({} << 24u) >> 24)", byte) : byte;
-            WriteVector(vdst, value);
+            value = byteRead ? std::format("uint(int({} << 24u) >> 24)", raw)
+                             : std::format("uint(int({} << 16u) >> 16)", raw);
+        }
+        if (packedD16)
+        {
+            // D16 variants update only the selected 16-bit half of the destination VGPR.
+            const auto merged = highHalf ? std::format("({} & 0xFFFFu) | (({} & 0xFFFFu) << 16u)", Vgpr(vdst), value)
+                                         : std::format("({} & 0xFFFF0000u) | ({} & 0xFFFFu)", Vgpr(vdst), value);
+            WriteVector(vdst, merged);
         }
         else
         {
-            const auto half = std::format("(({} >> ((({} + {}u) & 2u) * 8u)) & 0xFFFFu)", at(offset), address, offset);
-            if (name == "ds_read_i16")
-            {
-                WriteVector(vdst, std::format("uint(int({} << 16u) >> 16)", half));
-            }
-            else
-            {
-                // d16_hi: into the high half, keeping the low.
-                WriteVector(vdst, name == "ds_read_u16" ? half
-                                                        : std::format("({} & 0xFFFFu) | ({} << 16)", Vgpr(vdst), half));
-            }
+            WriteVector(vdst, value);
         }
     }
-    else if (name == "ds_write_b8")
+    else if (name == "ds_write_b8" || name == "ds_write_b8_d16_hi")
     {
         // Byte stores share a dword with neighbouring lanes. Merge through a CAS loop
         // so a concurrent write to another byte in the same dword is preserved.
+        const auto data = name == "ds_write_b8" ? Vgpr(data0) : std::format("({} >> 16u)", Vgpr(data0));
         Line(std::format(
             "{{ if (act) {{ uint shift = (({} + {}u) & 3u) * 8u; uint seen = {}; [loop] for (;;) {{ "
             "uint next = (seen & ~(0xFFu << shift)) | (({} & 0xFFu) << shift); "
             "uint prior; InterlockedCompareExchange({}, seen, next, prior); "
             "if (prior == seen) {{ break; }} seen = prior; }} }} }}",
-            address, offset, at(offset), Vgpr(data0), at(offset)));
+            address, offset, at(offset), data, at(offset)));
     }
     else if (name == "ds_write_b16" || name == "ds_write_b16_d16_hi")
     {
