@@ -108,12 +108,19 @@ jobs:
             'tests/LocalProfileStoreTests.cpp',
             'tests/StorageTransferTests.cpp'
           )
+          $formatted = 0
           foreach ($file in $files) {
+            if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { continue }
             clang-format -i $file
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             $destination = Join-Path 'formatted-cpp' $file
             New-Item -ItemType Directory -Force -Path (Split-Path $destination) | Out-Null
             Copy-Item -LiteralPath $file -Destination $destination -Force
+            $formatted++
+          }
+          if ($formatted -eq 0) {
+            Write-Error 'No formatter repair sources were available.'
+            exit 1
           }
 
       - name: Upload clang-format repair snapshot
