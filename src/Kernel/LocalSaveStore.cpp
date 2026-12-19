@@ -1130,6 +1130,7 @@ LocalSaveStore::Update::Update(std::shared_ptr<State> state, std::string contain
     : m_state(std::move(state))
     , m_container(std::move(container))
     , m_baseRevision(revision)
+    , m_changes(std::make_unique<ChangeMap>())
     , m_active(true)
 {
 }
@@ -1139,15 +1140,14 @@ LocalSaveStore::Update::~Update()
     Abort();
 }
 
-LocalSaveStore::Update::Update(Update&& other)
+LocalSaveStore::Update::Update(Update&& other) noexcept
     : m_state(std::move(other.m_state))
     , m_container(std::move(other.m_container))
     , m_baseRevision(other.m_baseRevision)
     , m_writtenBytes(other.m_writtenBytes)
+    , m_changes(std::move(other.m_changes))
     , m_active(std::exchange(other.m_active, false))
 {
-    // Swap with the default-constructed empty map; map move construction can allocate.
-    m_changes.swap(other.m_changes);
 }
 
 LocalSaveStore::Update& LocalSaveStore::Update::operator=(Update&& other) noexcept
@@ -1159,8 +1159,7 @@ LocalSaveStore::Update& LocalSaveStore::Update::operator=(Update&& other) noexce
         m_container = std::move(other.m_container);
         m_baseRevision = other.m_baseRevision;
         m_writtenBytes = other.m_writtenBytes;
-        // Abort() leaves this map empty; swap transfers the transaction without allocation.
-        m_changes.swap(other.m_changes);
+        m_changes = std::move(other.m_changes);
         m_active = std::exchange(other.m_active, false);
     }
     return *this;
@@ -1168,7 +1167,7 @@ LocalSaveStore::Update& LocalSaveStore::Update::operator=(Update&& other) noexce
 
 LocalSaveError LocalSaveStore::Update::WriteBlob(std::string_view name, std::span<const std::byte> data)
 {
-    if (!m_active || m_state == nullptr)
+    if (!m_active || m_state == nullptr || m_changes == nullptr)
     {
         return LocalSaveError::InvalidState;
     }
@@ -1176,7 +1175,7 @@ LocalSaveError LocalSaveStore::Update::WriteBlob(std::string_view name, std::spa
     {
         return LocalSaveError::InvalidName;
     }
-    if (m_changes.contains(name))
+    if (m_changes->contains(name))
     {
         return LocalSaveError::DuplicateBlob;
     }
@@ -1185,7 +1184,7 @@ LocalSaveError LocalSaveStore::Update::WriteBlob(std::string_view name, std::spa
         return LocalSaveError::UpdateTooLarge;
     }
     std::vector<std::byte> copy(data.begin(), data.end());
-    m_changes.emplace(std::string(name), std::move(copy));
+    m_changes->emplace(std::string(name), std::move(copy));
     m_writtenBytes += data.size();
     return LocalSaveError::Success;
 }
@@ -1213,18 +1212,25 @@ LocalSaveError LocalSaveStore::Update::Submit()
     {
         return LocalSaveError::InvalidState;
     }
-    const auto result = CommitUpdate(m_state, m_container, m_baseRevision, m_changes);
+    const auto result = CommitUpdate(m_state, m_container, m_baseRevision, *m_changes);
     if (result == LocalSaveError::Success)
     {
         m_active = false;
-        m_changes.clear();
+        if (m_changes != nullptr)
+        {
+            m_changes->clear();
+        }
     }
     return result;
 }
 
 void LocalSaveStore::Update::Abort() noexcept
 {
-    m_changes.clear();
+    if (m_changes != nullptr)
+    {
+        m_changes->clear();
+    }
+    m_changes.reset();
     m_state.reset();
     m_active = false;
 }
