@@ -230,7 +230,7 @@ TEST_CASE("Unsigned LDS counter atomics write VDST only for RTN opcodes", "[grap
     const auto hlsl = Translate(Ended(program), ShaderStage::Compute);
     CHECK(hlsl.Source.find("InterlockedAdd") != std::string::npos);
     CHECK(hlsl.Source.find("0u - v2") != std::string::npos);
-    CHECK(hlsl.Source.find("uint next = v2 - seen;") != std::string::npos);
+    CHECK(hlsl.Source.find("uint next = (v2 - seen);") != std::string::npos);
     CHECK(hlsl.Source.find("seen >= v2 ? 0u : seen + 1u") != std::string::npos);
     CHECK(hlsl.Source.find("seen == 0u || seen > v2 ? v2 : seen - 1u") != std::string::npos);
     CHECK(hlsl.Source.find("v3 = (act) ? (o) : v3;") != std::string::npos);

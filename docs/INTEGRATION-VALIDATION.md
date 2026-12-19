@@ -86,3 +86,11 @@ A fresh update to this pull request is required to emit a new `pull_request` syn
 - Added move-construction and move-assignment regression coverage, including verification that the destination update's old uncommitted work is aborted and only the transferred update is committed.
 - Corrected the memory-shim pointer declaration to `auto* address`.
 - The previous run did not reach CTest. The new exact-head run must pass clang-format, clang-tidy, MSVC + C++ Core Check + CTest, Clang-CL + CTest, and compatibility-doc checks before the combined candidate is accepted.
+
+
+## 2026-12-19 — Exact-head save update and LDS assertion corrections
+
+- PR #22 exact-head run [#50517235374](https://github.com/HelaFaye/OpenEra/actions/runs/50517235374), head `360b8a41bd63a3e633e8ffb0782e08a92c7febde`, passed compatibility documentation and clang-format/clang-tidy. MSVC + C++ Core Check stopped on C26440 for the private `Update(shared_ptr, string, revision)` constructor; its members are moved using non-throwing ownership/string operations, so the declaration and definition now explicitly guarantee `noexcept`.
+- Clang-CL completed the 363-test suite with two failed assertions. The move-assignment case expected the update transaction to change its bound save-container identity. A move transfers the complete transaction, including its original container identity; the test now asserts that the staged blob is committed to the source transaction's original container and that the destination object's prior staged data is discarded.
+- The LDS counter test expected `uint next = v2 - seen;`, while the translator's explicit-parentheses output is `uint next = (v2 - seen);`. The assertion now matches the emitted code; no atomic algorithm or opcode semantics are changed.
+- Exact-head Windows build/tests and static analysis must be rerun after these changes. No FEX/Wine, Vulkan, D3D12, GameCore title, or hardware qualification is claimed.

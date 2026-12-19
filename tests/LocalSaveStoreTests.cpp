@@ -327,8 +327,9 @@ TEST_CASE("Local save updates preserve ownership through noexcept moves", "[kern
     std::vector<std::byte> loaded;
     CHECK(store.ReadBlob("move-construct", "saved", loaded) == LocalSaveError::Success);
     CHECK(loaded == Bytes("move-constructed"));
-    CHECK(store.ReadBlob("move-source", "kept", loaded) == LocalSaveError::NotFound);
-    CHECK(store.ReadBlob("move-target", "kept", loaded) == LocalSaveError::Success);
+    // Moving an Update transfers the complete transaction, including its container identity.
+    CHECK(store.ReadBlob("move-source", "kept", loaded) == LocalSaveError::Success);
     CHECK(loaded == Bytes("move-assigned"));
+    CHECK(store.ReadBlob("move-target", "kept", loaded) == LocalSaveError::NotFound);
     CHECK(store.ReadBlob("move-target", "discarded", loaded) == LocalSaveError::NotFound);
 }
