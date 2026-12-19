@@ -33,7 +33,8 @@ The tracked functions are the public APIs needed for milestone [M1: Series X|S t
 | Kernel | Map console system modules onto shims and host DLLs | ⚪ Planned | #53 |
 | Kernel | Path redirection | 🟡 In progress | #22 |
 | Kernel | Copy-on-write file layer over the title folder | ✅ Done | #54 |
-| Kernel | DirectStorage | ⚪ Planned | #56 |
+| Kernel | OpenEra-local profile catalog and transactional local save-store backend | 🟡 In progress | PR #23 |
+| Kernel | DirectStorage physical-page destinations (raw/zlib; BCPack not implemented) | 🟡 In progress | PR #24, #56 |
 | Kernel | Memory management | 🟡 In progress | #23, #144, #145 |
 | Kernel | Threading, synchronization and timing | ✅ Done | #24 |
 | Kernel | XGameRuntime, XTaskQueue and XAsync | ✅ Done | #25 |
@@ -58,6 +59,8 @@ Results are collected through the [compatibility report](https://github.com/Plut
 | Title | Platform | Version | Furthest point | Report |
 | :--- | :--- | :--- | :--- | :--- |
 | A retail title | Xbox Series X\|S | — | Streams its startup data and presents frames, still empty: 3,059 of its 3,138 shaders are recompiled and read memory, but not yet textures or typed buffers (#219, #229); runs without stopping, but stops making progress after its first minute (#236) | #166 |
+
+> **Local backend boundary:** PR #23 provides OpenEra-local profile selection and transactional on-disk save storage. It does not implement the public XUser/XGameSave runtime exports, Xbox sign-in, provider/cloud synchronization, or conflict resolution. The API matrix below therefore continues to report XUser as 0/16 and XGameSave as 0/13 until those exported functions are implemented and tested. PR #24 adds partial DirectStorage physical-page destination support; it does not implement BCPack or establish title/hardware compatibility.
 
 ## API matrix
 
