@@ -50,7 +50,7 @@ bool IsHex(char value) noexcept
     return kHex.find(value) != std::string_view::npos;
 }
 
-bool ValidProfileId(std::string_view id) noexcept
+bool ValidProfileId(std::string_view id)
 {
     if (id.size() != 36 || id.at(8) != '-' || id.at(13) != '-' || id.at(18) != '-' || id.at(23) != '-' ||
         id.at(14) != '4' || (id.at(19) != '8' && id.at(19) != '9' && id.at(19) != 'a' && id.at(19) != 'b'))
@@ -80,7 +80,8 @@ bool ValidProfileId(std::string_view id) noexcept
            0;
 }
 
-std::optional<std::string> CreateProfileId()
+// The RNG fills exactly 16 bytes; the casts below preserve the RFC 4122 version/variant bit fields.
+[[gsl::suppress("type.1")]] std::optional<std::string> CreateProfileId()
 {
     std::array<uint8_t, 16> bytes{};
     if (!BCRYPT_SUCCESS(BCryptGenRandom(nullptr, bytes.data(), static_cast<ULONG>(bytes.size()),
@@ -371,7 +372,9 @@ LocalProfileError ReadProfile(const std::filesystem::path& path, std::string_vie
     return LocalProfileError::Success;
 }
 
-LocalProfileError WriteProfile(const std::filesystem::path& path, const LocalProfile& profile)
+// DisplayName is validated to 1..128 UTF-8 bytes before its fixed-width length is serialized.
+[[gsl::suppress("type.1")]] LocalProfileError WriteProfile(const std::filesystem::path& path,
+                                                        const LocalProfile& profile)
 {
     if (!ValidProfileId(profile.Id) || !ValidDisplayName(profile.DisplayName))
     {
