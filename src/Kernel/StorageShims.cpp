@@ -11,12 +11,15 @@
 #include <filesystem>
 #include <format>
 #include <iterator>
+#include <limits>
 #include <memory>
 #include <mutex>
+#include <new>
 #include <optional>
 #include <span>
 #include <stop_token>
 #include <string>
+#include <stdexcept>
 #include <string_view>
 #include <thread>
 #include <utility>
@@ -26,8 +29,10 @@
 
 #include "Core/Inflate.h"
 #include "Kernel/FileRouting.h"
+#include "Kernel/PhysicalMemory.h"
 #include "Kernel/Recording.h"
 #include "Kernel/ShimModule.h"
+#include "Kernel/StorageTransfer.h"
 #include "Kernel/StubRegistry.h"
 
 // Slot functions share one signature, so some can't take self as const; the title always passes its object.
@@ -227,10 +232,6 @@ std::string_view RequestFailure(uint64_t options) noexcept
     {
         return "BCPack-compressed (not decoded yet)";
     }
-    if ((options & kPageDestination) != 0)
-    {
-        return "into physical pages (not written yet)";
-    }
     return "with options not known yet";
 }
 
@@ -265,13 +266,67 @@ std::string_view RequestFailure(uint64_t options) noexcept
     return 0;
 }
 
-// Runs one request. Uncompressed requests into addresses are read straight into the title's memory.
+// Reads the page-number array only when the submitted request runs: the title fills it
+// while building the batch, immediately before its queue's Submit call.
+[[gsl::suppress("f.6")]] std::vector<uint64_t> DestinationPages(const Request& request, size_t bytes)
+{
+    constexpr uint64_t kPageBytes = PhysicalMemory::kPageBytes;
+    const uint64_t offset = request.PageOffset & (kPageBytes - 1);
+    if (bytes > std::numeric_limits<uint64_t>::max() - offset)
+    {
+        throw std::invalid_argument("physical-page destination size overflows");
+    }
+    const uint64_t covered = offset + static_cast<uint64_t>(bytes);
+    const uint64_t count = covered / kPageBytes + (covered % kPageBytes != 0);
+    if (count > std::numeric_limits<size_t>::max())
+    {
+        throw std::bad_alloc();
+    }
+    const auto* const list = std::bit_cast<const volatile uint64_t*>(request.Destination);
+    std::vector<uint64_t> pages(static_cast<size_t>(count));
+    for (size_t index = 0; index < pages.size(); ++index)
+    {
+        pages[index] = list[index];
+    }
+    return pages;
+}
+
+// Writes either a regular address destination or the title's 64 KiB physical-page array.
+[[gsl::suppress("f.6")]] int32_t WriteDestination(const Request& request, std::span<const std::byte> data) noexcept
+{
+    if (data.empty())
+    {
+        return 0;
+    }
+    if ((request.Options & kPageDestination) == 0)
+    {
+        std::memcpy(std::bit_cast<void*>(request.Destination), data.data(), data.size());
+        return 0;
+    }
+    try
+    {
+        const uint64_t offset = request.PageOffset & (PhysicalMemory::kPageBytes - 1);
+        const auto pages = DestinationPages(request, data.size());
+        return WritePhysicalPageDestination(PhysicalMemory::Instance(), pages, offset, data);
+    }
+    catch (const std::bad_alloc&)
+    {
+        return std::bit_cast<int32_t>(0x8007'000EU); // E_OUTOFMEMORY
+    }
+    catch (...)
+    {
+        return std::bit_cast<int32_t>(0x8007'0057U); // E_INVALIDARG
+    }
+}
+
+// Runs one request. BCPack remains unsupported until its decoder and exceptional table-data
+// provenance have been reviewed independently.
 [[gsl::suppress("f.6")]] int32_t Execute(const Request& request) noexcept
 {
     constexpr auto kNotImplementedResult = std::bit_cast<int32_t>(0x8000'4001U);
     constexpr auto kInvalid = std::bit_cast<int32_t>(0x8007'0057U);
     constexpr uint64_t kKnown = kZlib | kBcPack | kPageDestination | kMemorySource;
-    const uint64_t unsupported = request.Options & (kBcPack | kPageDestination);
+    const uint64_t unsupported = request.Options & kBcPack;
     if (unsupported != 0 || (request.Options & ~kKnown) != 0)
     {
         try
@@ -279,7 +334,7 @@ std::string_view RequestFailure(uint64_t options) noexcept
             Record(std::format("queue::request options {:#x}", request.Options),
                    std::format("failed: {}", RequestFailure(request.Options)));
         }
-        catch (...) // NOLINT(bugprone-empty-catch): recording is best effort.
+        catch (...)
         {
         }
         return kNotImplementedResult;
@@ -288,14 +343,38 @@ std::string_view RequestFailure(uint64_t options) noexcept
     {
         return kInvalid;
     }
-    const std::span destination(std::bit_cast<std::byte*>(request.Destination),
-                                static_cast<size_t>(request.DestinationSize));
+
     if ((request.Options & kZlib) == 0)
     {
-        return request.SourceSize > request.DestinationSize
-                   ? kInvalid
-                   : ReadSource(request, destination.first(request.SourceSize));
+        if (request.SourceSize > request.DestinationSize)
+        {
+            return kInvalid;
+        }
+        if ((request.Options & kPageDestination) == 0)
+        {
+            const std::span destination(std::bit_cast<std::byte*>(request.Destination),
+                                        static_cast<size_t>(request.DestinationSize));
+            return ReadSource(request, destination.first(request.SourceSize));
+        }
+        try
+        {
+            std::vector<std::byte> source(request.SourceSize);
+            if (const int32_t read = ReadSource(request, source); read < 0)
+            {
+                return read;
+            }
+            return WriteDestination(request, source);
+        }
+        catch (const std::bad_alloc&)
+        {
+            return std::bit_cast<int32_t>(0x8007'000EU); // E_OUTOFMEMORY
+        }
+        catch (...)
+        {
+            return std::bit_cast<int32_t>(0x8000'0005U); // E_FAIL
+        }
     }
+
     // A stream that ends short of the destination passes: nothing says it has to fill it.
     try
     {
@@ -304,22 +383,25 @@ std::string_view RequestFailure(uint64_t options) noexcept
         {
             return read;
         }
-        // Inflated into a buffer of our own, then copied: back-references read what was written, and
-        // destinations are often write-combined GPU memory, which the CPU reads about a hundred times slower.
+        // Inflated into a buffer of our own so back-references and page-list writes do not
+        // operate directly on write-combined destination memory.
         thread_local std::vector<std::byte> scratch;
-        scratch.resize(destination.size());
+        scratch.resize(request.DestinationSize);
         const auto inflated = Core::InflateZlib(source, scratch);
         if (!inflated)
         {
             Record("queue::request zlib", "the stream didn't inflate into its destination");
             return static_cast<int32_t>(0x8007'000D); // ERROR_INVALID_DATA
         }
-        std::memcpy(destination.data(), scratch.data(), *inflated);
-        return 0;
+        return WriteDestination(request, std::span<const std::byte>(scratch).first(*inflated));
+    }
+    catch (const std::bad_alloc&)
+    {
+        return static_cast<int32_t>(0x8007'000EU); // E_OUTOFMEMORY
     }
     catch (...)
     {
-        return static_cast<int32_t>(0x8007'000E); // E_OUTOFMEMORY
+        return std::bit_cast<int32_t>(0x8000'0005U); // E_FAIL
     }
 }
 
