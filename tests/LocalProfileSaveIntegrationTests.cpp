@@ -36,14 +36,14 @@ std::filesystem::path TitleSaveRoot(const LocalProfileStore& profiles, std::stri
     {
         return {};
     }
-    return *profile / "Titles" / "sample-title";
+    return *profile / "T" / "t";
 }
 } // namespace
 
 TEST_CASE("Local save data is isolated by the explicitly selected OpenEra profile", "[kernel][profiles][saves]")
 {
-    const TempFolder folder("LocalProfileSaveIntegration");
-    LocalProfileStore profiles(folder.Path() / "profile-catalog");
+    const TempFolder folder("P");
+    LocalProfileStore profiles(folder.Path() / "p");
 
     LocalProfile first;
     LocalProfile second;
@@ -55,6 +55,7 @@ TEST_CASE("Local save data is isolated by the explicitly selected OpenEra profil
     REQUIRE(profiles.GetSelectedProfile(selected) == LocalProfileError::Success);
     CHECK(selected.Id == first.Id);
 
+    // Keep the nested Windows fixture below legacy MAX_PATH; long-path support is a separate gate.
     LocalSaveStore firstSaves(TitleSaveRoot(profiles, selected.Id), "local-service");
     REQUIRE(firstSaves.CreateContainer("campaign") == LocalSaveError::Success);
     LocalSaveError error = LocalSaveError::Success;
