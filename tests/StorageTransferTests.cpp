@@ -37,8 +37,8 @@ TEST_CASE("DirectStorage writes a destination across physical-page boundaries", 
     REQUIRE(physical.Release(initial));
 
     constexpr std::array kData = {std::byte{0x10}, std::byte{0x11}, std::byte{0x12}, std::byte{0x13}, std::byte{0x14},
-                                      std::byte{0x15}, std::byte{0x16}, std::byte{0x17}, std::byte{0x18}, std::byte{0x19},
-                                      std::byte{0x1A}};
+                                  std::byte{0x15}, std::byte{0x16}, std::byte{0x17}, std::byte{0x18}, std::byte{0x19},
+                                  std::byte{0x1A}};
     CHECK(WritePhysicalPageDestination(physical, pages, kPageBytes - 3, kData) == 0);
 
     void* const verify = physical.Reserve(2 * kPageBytes, kPageBytes, false, 0);
@@ -62,10 +62,8 @@ TEST_CASE("DirectStorage physical-page destinations reject invalid page lists an
     PhysicalMemory physical;
 
     const std::array<uint64_t, 1> zeroPage = {0};
-    CHECK(WritePhysicalPageDestination(physical, zeroPage, 0, data) ==
-          std::bit_cast<int32_t>(0x8007'0057U));
-    CHECK(WritePhysicalPageDestination(physical, zeroPage, kPageBytes, data) ==
-          std::bit_cast<int32_t>(0x8007'0057U));
+    CHECK(WritePhysicalPageDestination(physical, zeroPage, 0, data) == std::bit_cast<int32_t>(0x8007'0057U));
+    CHECK(WritePhysicalPageDestination(physical, zeroPage, kPageBytes, data) == std::bit_cast<int32_t>(0x8007'0057U));
     CHECK(WritePhysicalPageDestination(physical, std::span<const uint64_t>{}, 0, data) ==
           std::bit_cast<int32_t>(0x8007'0057U));
     CHECK(WritePhysicalPageDestination(physical, zeroPage, 0, {}) == 0);
