@@ -1923,24 +1923,26 @@ void Translator::EmitDs(const Decoded& decoded)
             WriteVector(vdst, value);
         }
     }
-    else if (name == "ds_write_b8" || name == "ds_write_b8_d16_hi")
+    else if (name == "ds_write_b8" || name == "ds_write_b8_d16_hi" || name == "ds_write_b16" ||
+             name == "ds_write_b16_d16_hi")
     {
-        // Byte stores share a dword with neighbouring lanes. Merge through a CAS loop
-        // so a concurrent write to another byte in the same dword is preserved.
-        const auto data = name == "ds_write_b8" ? Vgpr(data0) : std::format("({} >> 16u)", Vgpr(data0));
-        Line(std::format(
-            "{{ if (act) {{ uint shift = (({} + {}u) & 3u) * 8u; uint seen = {}; [loop] for (;;) {{ "
-            "uint next = (seen & ~(0xFFu << shift)) | (({} & 0xFFu) << shift); "
-            "uint prior; InterlockedCompareExchange({}, seen, next, prior); "
-            "if (prior == seen) {{ break; }} seen = prior; }} }} }}",
-            address, offset, at(offset), data, at(offset)));
-    }
-    else if (name == "ds_write_b16" || name == "ds_write_b16_d16_hi")
-    {
-        const auto data = name == "ds_write_b16" ? Vgpr(data0) : std::format("({} >> 16)", Vgpr(data0));
-        Line(std::format("if (act) {{ uint s = (({} + {}u) & 2u) * 8u; InterlockedAnd({}, ~(0xFFFFu << s)); "
-                         "InterlockedOr({}, ({} & 0xFFFFu) << s); }}",
-                         address, offset, at(offset), at(offset), data));
+        // LDS is represented as 32-bit words. Update a subword with one CAS loop:
+        // separate atomic AND/OR operations can overwrite a neighboring lane's byte/halfword.
+        const bool byte = name == "ds_write_b8" || name == "ds_write_b8_d16_hi";
+        const uint32_t valueMask = byte ? 0xFFu : 0xFFFFu;
+        const std::string shift =
+            byte ? std::format("((({} + {}u) & 3u) * 8u)", address, offset) :
+                   std::format("((({} + {}u) & 2u) * 8u)", address, offset);
+        const std::string data = name == "ds_write_b8_d16_hi"
+                                     ? std::format("({} >> 16u)", Vgpr(data0))
+                                     : name == "ds_write_b16_d16_hi"
+                                           ? std::format("({} >> 16)", Vgpr(data0))
+                                           : Vgpr(data0);
+        Line(std::format("if (act) {{ uint s = {}; uint mask = ({}u << s); uint data = ({} & {}u) << s; "
+                         "uint seen = {}; [loop] for (;;) {{ uint prior; "
+                         "InterlockedCompareExchange({}, seen, (seen & ~mask) | data, prior); "
+                         "if (prior == seen) {{ break; }} seen = prior; }} }}",
+                         shift, valueMask, data, valueMask, at(offset), at(offset)));
     }
     else if (name.starts_with("ds_max_i32") || name.starts_with("ds_min_i32") || name.starts_with("ds_max_rtn_i32") ||
              name.starts_with("ds_min_rtn_i32"))
