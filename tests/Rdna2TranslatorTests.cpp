@@ -130,7 +130,8 @@ TEST_CASE("Unsigned LDS subtract, reverse-subtract, increment and decrement atom
            "[graphics][shaders][rdna2]")
 {
     Program program;
-    program.Ds("ds_sub_rtn_u32", 3, 1, 2, 0, 0)
+    program.Ds("ds_nop", 0, 0, 0, 0, 0)
+        .Ds("ds_sub_rtn_u32", 3, 1, 2, 0, 0)
         .Ds("ds_sub_u32", 0, 1, 2, 0, 4)
         .Ds("ds_rsub_rtn_u32", 4, 1, 2, 0, 8)
         .Ds("ds_rsub_u32", 0, 1, 2, 0, 12)
