@@ -6,6 +6,7 @@
 #include <cstring>
 #include <span>
 #include <thread>
+#include <tuple>
 
 #include <Windows.h>
 #include <catch2/catch_test_macros.hpp>
@@ -148,7 +149,7 @@ public:
         REQUIRE(m_factory != nullptr);
 
         // SourceType=MEMORY, Capacity=4, default priority, no optional name.
-        const std::array<uint64_t, 4> description{1, 4, 0, 0};
+        const std::array<uint64_t, 4> description{1, 4, 0, 1};
         REQUIRE(Invoke(m_factory, 10, std::bit_cast<uint64_t>(description.data()),
                        std::bit_cast<uint64_t>(&iid), std::bit_cast<uint64_t>(&m_queue)) == 0);
         REQUIRE(m_queue != nullptr);
