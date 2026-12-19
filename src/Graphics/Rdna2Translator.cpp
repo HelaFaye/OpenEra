@@ -1260,6 +1260,7 @@ void Translator::EmitCompare(const Compare& compare, const ValuForm& form)
 
 bool Translator::EmitValuSpecial(std::string_view name, const ValuForm& form)
 {
+    const uint32_t width = m_wave64 ? 64 : 32;
     if (name == "v_nop" || name == "v_pipeflush")
     {
         return true;
