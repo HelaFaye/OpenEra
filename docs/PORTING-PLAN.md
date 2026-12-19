@@ -23,7 +23,7 @@ OpenEra is not a title-specific renderer fork. VIctory's game-specific hooks, bu
 
 ### 0. Integrate the existing local profile and save-store foundations
 
-**Status:** Integrated on draft [PR #23](https://github.com/HelaFaye/OpenEra/pull/23), current head `f83a3efeb83c689051057b34b00fd64e198e2305`. Exact-head workflow [#50532853940](https://github.com/HelaFaye/OpenEra/actions/runs/50532853940) passed all four gates: MSVC + C++ Core Check/CTest (339/339), Clang-CL/CTest (339/339), clang-format/clang-tidy, and compatibility documentation. The underlying feature head also passed workflow [#50531334131](https://github.com/HelaFaye/OpenEra/actions/runs/50531334131).
+**Status:** Integrated on draft [PR #23](https://github.com/HelaFaye/OpenEra/pull/23), current documentation head `f57b9560d7fbf79f43b3966111690721d7da79c1`. The underlying feature/documentation head `f83a3efeb83c689051057b34b00fd64e198e2305` passed all four gates in [workflow #50532853940](https://github.com/HelaFaye/OpenEra/actions/runs/50532853940): MSVC + C++ Core Check/CTest (339/339), Clang-CL/CTest (339/339), clang-format/clang-tidy and compatibility documentation. The latest exact-head workflow [#50535214101](https://github.com/HelaFaye/OpenEra/actions/runs/50535214101) on `f57b956...` has Clang-CL (339/339), clang-format/clang-tidy and compatibility docs green; MSVC + C++ Core Check is still running at this snapshot.
 
 - Integrates the OpenEra-local profile catalog and transactional local save-store from focused [PR #8](https://github.com/HelaFaye/OpenEra/pull/8) and [PR #4](https://github.com/HelaFaye/OpenEra/pull/4).
 - CMake source/test registration is additive; cross-component coverage checks profile isolation and persistence.
@@ -47,7 +47,7 @@ Public references:
 
 ### 2. DirectStorage completion
 
-**Status:** Partial raw/zlib physical-page destination support is implemented on draft [PR #24](https://github.com/HelaFaye/OpenEra/pull/24), stacked on the current PR #23 head. Current PR #24 head `aa939af9e158a6dd07f8f2d8a6e328b71e4219f3` passed all four exact-head gates in [workflow #50532906329](https://github.com/HelaFaye/OpenEra/actions/runs/50532906329): MSVC + C++ Core Check/CTest (343/343), Clang-CL/CTest (343/343), clang-format/clang-tidy, and compatibility documentation. The underlying feature head also passed [workflow #50531426210](https://github.com/HelaFaye/OpenEra/actions/runs/50531426210).
+**Status:** Partial raw/zlib physical-page destination support is implemented on draft [PR #24](https://github.com/HelaFaye/OpenEra/pull/24), current head `aa939af9e158a6dd07f8f2d8a6e328b71e4219f3`. Exact-head workflow [#50532906329](https://github.com/HelaFaye/OpenEra/actions/runs/50532906329) passed all four jobs on its then-current PR #23 base `f83a3ef...`, including 343/343 tests under both MSVC and Clang-CL. PR #23 has since advanced to `f57b956...`; the current-base comparison is diverged by one commit (PR #24 is 57 commits ahead and one behind), contains the expected seven DirectStorage files, and GitHub currently reports PR #24 not mergeable. Reconcile the updated PR #23 base into PR #24 and obtain exact-head CI before treating the stack as mergeable.
 
 - Raw and zlib output can be written to physical-page destinations through OpenEra's PhysicalMemory Reserve/Map/Release abstraction. Ordinary address destinations retain their existing path.
 - Microsoft Learn documents the request contract: a destination page array identifies 64-KiB physical pages allocated with XMemAllocatePhysicalPages; DestinationPageOffset is a byte offset into the first 64-KiB page; DestinationIsPhysicalPages selects this representation.
@@ -60,6 +60,11 @@ Public references:
 - Microsoft Learn, [DirectStorage overview](https://learn.microsoft.com/en-us/gaming/gdk/docs/features/console/storage/directstorage/directstorage-overview?view=gdk-2604).
 - Microsoft Learn, [DSTORAGE_REQUEST_OPTIONS](https://learn.microsoft.com/en-us/gaming/gdk/docs/reference/system/dstorage/structs/dstorage_request_options?view=gdk-2604).
 - OpenEra-owned implementation: src/Kernel/PhysicalMemory.h/.cpp, src/Kernel/MemoryShims.cpp, and src/Kernel/StorageTransfer.cpp.
+
+
+## Current stacked-branch synchronization
+
+PR #24's feature code and seven-file diff remain the DirectStorage implementation/test scope, but its last green workflow was run against the earlier PR #23 base `f83a3ef...`. PR #23 now has documentation head `f57b956...`. The current compare reports PR #24 diverged by one commit (57 ahead, one behind) and GitHub reports `mergeable=false`. The next contributor must merge-forward the current PR #23 branch into PR #24 (no force-push/rewrite), verify the diff still contains only the seven DirectStorage files, and rerun all four gates on the resulting exact head.
 
 ### 3. XMA2 audio
 

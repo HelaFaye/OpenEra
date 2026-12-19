@@ -1,6 +1,6 @@
 # OpenEra capability-porting progress
 
-Updated: 2026-12-19 (exact-head snapshot verified)
+Updated: 2026-12-19 (exact-head snapshot; current runs noted below)
 
 This is the authoritative current status for the active OpenEra workstream. Historical debugging and engineering decisions are retained below; do not treat superseded runs as validation of newer revisions.
 
@@ -14,15 +14,15 @@ This is the authoritative current status for the active OpenEra workstream. Hist
 
 ### PR #23 — OpenEra-local profiles and transactional saves
 
-- [PR #23](https://github.com/HelaFaye/OpenEra/pull/23), branch `integration/profile-save-foundations-20261219`, current exact-head target `f83a3efeb83c689051057b34b00fd64e198e2305), base `main`.
-- Open, draft and mergeable. Exact-head [workflow #50532853940](https://github.com/HelaFaye/OpenEra/actions/runs/50532853940) passed all four jobs. MSVC + C++ Core Check/CTest and Clang-CL/CTest each passed **339/339 tests**; clang-format, clang-tidy and compatibility documentation also passed.
+- [PR #23](https://github.com/HelaFaye/OpenEra/pull/23), branch `integration/profile-save-foundations-20261219`, current head `f57b9560d7fbf79f43b3966111690721d7da79c1`, base `main`.
+- Open, draft and mergeable. Prior head `f83a3ef...` passed all four jobs in [workflow #50532853940](https://github.com/HelaFaye/OpenEra/actions/runs/50532853940), with 339/339 tests under both compilers. Current-head [workflow #50535214101](https://github.com/HelaFaye/OpenEra/actions/runs/50535214101) has Clang-CL (339/339), clang-format/clang-tidy and compatibility docs green; MSVC + C++ Core Check remained in progress at the last check.
 - Integrates the OpenEra-local persistent profile catalog and transactional save store from focused PRs [#4](https://github.com/HelaFaye/OpenEra/pull/4) and [#8](https://github.com/HelaFaye/OpenEra/pull/8), including cross-component isolation/persistence coverage.
 - Boundary: the profile UUID is OpenEra-local, not an XUID or XUserHandle. No Xbox sign-in, authenticated identity, public XUser/XGameSave export implementation, provider/cloud sync, conflict resolution or production long-path support is claimed.
 
 ### PR #24 — DirectStorage physical-page destinations
 
-- [PR #24](https://github.com/HelaFaye/OpenEra/pull/24), branch `feat/dstorage-physical-pages-20261219`, current exact-head target `aa939af9e158a6dd07f8f2d8a6e328b71e4219f3`, stacked on PR #23 head `f83a3efeb83c689051057b34b00fd64e198e2305`.
-- Open, draft and mergeable. Exact-head [workflow #50532906329](https://github.com/HelaFaye/OpenEra/actions/runs/50532906329) passed all four jobs. MSVC + C++ Core Check/CTest and Clang-CL/CTest each passed **343/343 tests**; clang-format, clang-tidy and compatibility documentation also passed.
+- [PR #24](https://github.com/HelaFaye/OpenEra/pull/24), branch `feat/dstorage-physical-pages-20261219`, head `aa939af9e158a6dd07f8f2d8a6e328b71e4219f3`, last tested against PR #23 base `f83a3efeb83c689051057b34b00fd64e198e2305`.
+- Open and draft; GitHub currently reports `mergeable=false`. The old exact-head [workflow #50532906329](https://github.com/HelaFaye/OpenEra/actions/runs/50532906329) passed all four jobs with 343/343 tests under both compilers on the former base. Comparing the current PR #23 head `f57b956...` with PR #24 head `aa939af...` reports `diverged`, 57 commits ahead and one behind; the diff remains the expected seven DirectStorage files. Merge-forward the latest PR #23 base, then rerun exact-head CI.
 - The four DirectStorage-specific tests passed in both compiler suites: cross-page physical destination writes, invalid page-list/offset rejection, raw queue-shim request completion, and zlib queue-shim request completion.
 - The earlier formatting failure in `StorageTransfer.cpp`, `StorageTransfer.h`, `StorageShimTests.cpp` and `StorageTransferTests.cpp` was resolved. The current exact-head formatter job is green; do not keep the old failure as a current blocker.
 - Scope: raw and zlib physical-page destinations through OpenEra's `PhysicalMemory` abstraction. BCPack remains unsupported. No title/hardware behavior is claimed.
@@ -31,7 +31,12 @@ This is the authoritative current status for the active OpenEra workstream. Hist
 
 - [PR #25](https://github.com/HelaFaye/OpenEra/pull/25), branch `docs/sixera-boundary-handoff-20261219`, updated head `f3e69dc3108f1fafbab01e305b1d8a23187b16e4`, base `main`.
 - Open, draft and mergeable. This is documentation-only and leaves `CONTRIBUTING.md`, runtime source, and OpenEra dependencies unchanged.
-- Previous exact-head workflow [#50530863873](https://github.com/HelaFaye/OpenEra/actions/runs/50530863873) passed all four jobs on the prior document revision `28255ca0e96d3265b65d918ccb9c0f27cc5437e7`. The updated head requires a new exact-head run; do not mark the update verified until it completes.
+- Exact-head workflow [#50535088710](https://github.com/HelaFaye/OpenEra/actions/runs/50535088710) passed all four jobs on updated head `f3e69dc3108f1fafbab01e305b1d8a23187b16e4`.
+
+
+## Current stack synchronization blocker
+
+PR #24 is not currently mergeable with PR #23's latest branch head. The last green PR #24 run validates head `aa939af...` on base `f83a3ef...`; PR #23 has moved to `f57b956...`. The compare is 57 commits ahead and one behind, with the seven-file DirectStorage diff intact. Do not merge PR #24 until its branch contains the current PR #23 base and its own exact-head CI passes again.
 
 ## DirectStorage contract and provenance boundary
 
@@ -53,7 +58,7 @@ BCPack algorithm and table provenance remain separate. No exceptional VIctory BC
 | PR template | The current template asks for Summary, Reviewer notes, Public references, Testing and Checklist. PR #22–#25 bodies should retain those sections; older PR bodies have been aligned. |
 | Issue linkage | GitHub Issues are disabled (`has_issues=false`). Do not invent issue numbers or instruct contributors to open an issue. Link related PRs; use a focused PR as the review/tracking unit. |
 | Community announcement | No verifiable pre-work Discord announcement was found. Do not claim one occurred; announce before the next substantial OpenEra workstream and retain a link where available. |
-| Verification | Exact-head Windows CI for PR #22, #23 and #24 passed all four configured jobs. PR #25's previous revision passed; its updated head needs revalidation. CI does not prove game compatibility, FEX/Wine execution, GPU correctness or hardware qualification. |
+| Verification | PR #22 exact-head CI passed all four jobs; PR #23's latest run is partially green with MSVC still running; PR #24's prior-head CI passed all four jobs but its stack is now one commit behind/diverged; PR #25's updated exact-head CI passed all four jobs. CI does not prove game compatibility, FEX/Wine execution, GPU correctness or hardware qualification. |
 | SixEra boundary | Documented separately in PR #25. SixEra's VIctory source pin, GTA-specific behavior and native ports are not OpenEra dependencies or blanket-approved backports. Any backport must pass OpenEra's original policy independently. |
 
 ## Documentation inventory
@@ -82,11 +87,11 @@ BCPack algorithm and table provenance remain separate. No exceptional VIctory BC
 
 SixEra is a distinct GTA VI-focused port targeting full viable VIctory feature parity. Its current implementation inventory is tracked in the [SixEra parity matrix](https://github.com/HelaFaye/SixEra/blob/integration/victory-full-port-20261219/docs/VICTORY-FEATURE-PARITY.md) and [SixEra handoff](https://github.com/HelaFaye/SixEra/blob/integration/victory-full-port-20261219/docs/HANDOFF-2026-12-19.md).
 
-- SixEra PR #1 (foundation/source pin/parity plan): head `b352af5da2042cfb4a2724dc65c1d71c6806b0a6`, [run #50534352034](https://github.com/HelaFaye/SixEra/actions/runs/50534352034), all four jobs passed.
+- SixEra PR #1 (foundation/source pin/parity plan): feature baseline `b352af5da2042cfb4a2724dc65c1d71c6806b0a6` passed [run #50534352034](https://github.com/HelaFaye/SixEra/actions/runs/50534352034); the later delegated-handoff doc head `f4387dd8b425611125d7dd6171ca29f04f8ec7de` has [run #50535541057](https://github.com/HelaFaye/SixEra/actions/runs/50535541057) in progress.
 - SixEra PR #2 (atomic descriptor dirty-slot set): head `554a9948f2740594c6e01b689a8be1b2d314e88f`, [run #50532841793](https://github.com/HelaFaye/SixEra/actions/runs/50532841793), all four jobs passed.
 - SixEra PR #3 (generation-keyed descriptor records and 16,384 striped locks): head `3495633fc40acd235141db044571499626d8696d`, [run #50533414407](https://github.com/HelaFaye/SixEra/actions/runs/50533414407), all four jobs passed.
-- These are host-CI-verified foundations, not a complete descriptor mirror. Runtime D3D12 heap creation, writes/copies, draw-time synchronization and resource lifetime wiring remain outstanding. No GTA VI boot, rendering correctness or measured optimization is established.
-- Belobug source handoff PR #9 remains private and requires authorized access. Its latest observed run [#50534044666](https://github.com/HelaFaye/Belobug-HUD-Audit-Handoff/actions/runs/50534044666) and two prior runs fail Default tests, Diagnostics tests, Clippy and `check`; log retrieval was unavailable, so cause is unknown. The source maintainers must inspect before merging.
+- SixEra now has separate role handoffs: [Engineer 1 — descriptor runtime integration](https://github.com/HelaFaye/SixEra/blob/integration/victory-full-port-20261219/docs/HANDOFF-ENGINEER-1-DESCRIPTORS-2026-12-19.md) and [Engineer 2 — submission pipeline/source validation](https://github.com/HelaFaye/SixEra/blob/integration/victory-full-port-20261219/docs/HANDOFF-ENGINEER-2-SUBMISSION-2026-12-19.md). These are host-CI-verified foundations, not a complete descriptor mirror. Runtime D3D12 heap creation, writes/copies, draw-time synchronization and resource lifetime wiring remain outstanding. No GTA VI boot, rendering correctness or measured optimization is established.
+- Belobug source handoff PR #9 remains private and requires authorized access. Its current documentation head is `b0ec9b8bbae497db1fb17754c28e98fe907f3cb6`; last exact-head CI on the immediately preceding docs head `84a903d...`, [run #50535555013](https://github.com/HelaFaye/Belobug-HUD-Audit-Handoff/actions/runs/50535555013), failed Default tests, Diagnostics tests, Clippy and `check`. Earlier runs #50530906986, #50533747359 and #50534044666 show the same. Engineer 2 owns source log/reproduction triage; root cause remains unknown.
 - The Belobug handoff identifies its BCPack table as outside its repository licence. Do not redistribute or link it into SixEra without separate permission or a lawful replacement; OpenEra's BCPack remains unsupported regardless.
 
 ## Engineering decision history
