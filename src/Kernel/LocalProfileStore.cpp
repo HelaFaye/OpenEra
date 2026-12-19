@@ -198,12 +198,12 @@ LocalProfileError WithProfileLock(const std::filesystem::path& root, Function&& 
     try
     {
         const std::scoped_lock processLock(ProcessProfileMutex());
-        ProfileFileLock fileLock(root);
+        const ProfileFileLock fileLock(root);
         if (!fileLock.Acquired())
         {
             return LocalProfileError::IoError;
         }
-        return function();
+        return std::forward<Function>(function)();
     }
     catch (const std::bad_alloc&)
     {
@@ -241,7 +241,7 @@ bool ReadFileBytes(const std::filesystem::path& path, std::vector<std::byte>& by
         return false;
     }
     static_assert(sizeof(size_t) == sizeof(length.QuadPart));
-    const size_t fileBytes = std::bit_cast<size_t>(length.QuadPart);
+    const auto fileBytes = std::bit_cast<size_t>(length.QuadPart);
     if (fileBytes > kMaximumRecordBytes)
     {
         CloseHandle(file);
@@ -428,14 +428,14 @@ LocalProfileError ReadSelection(const std::filesystem::path& root, std::string& 
 }
 } // namespace
 
-LocalProfileStore::LocalProfileStore(std::filesystem::path root)
+LocalProfileStore::LocalProfileStore(const std::filesystem::path& root)
 {
     if (root.empty())
     {
         throw std::invalid_argument("local profile store root is empty");
     }
     std::error_code error;
-    m_root = std::filesystem::absolute(std::move(root), error).lexically_normal();
+    m_root = std::filesystem::absolute(root, error).lexically_normal();
     if (error)
     {
         throw std::invalid_argument("local profile store root cannot be resolved");
