@@ -291,6 +291,25 @@ TEST_CASE("Wave64 code is told from wave32", "[graphics][shaders][rdna2]")
     CHECK(Translate(Ended(program), ShaderStage::Compute).Wave64);
 }
 
+TEST_CASE("Wave32 shader semantics are partitioned across a wider host wave",
+           "[graphics][shaders][rdna2]")
+{
+    Program program;
+    program.Vop1("v_readfirstlane_b32", 1, V(0));
+    const auto hlsl = Translate(Ended(program), ShaderStage::Compute);
+    CHECK_FALSE(hlsl.Wave64);
+    CHECK(hlsl.Source.find("#define WAVE64 0") != std::string::npos);
+    CHECK(hlsl.Source.find("#define WAVE 32u") != std::string::npos);
+
+    // WaveGetLaneIndex is the physical host-wave index. The translator maps
+    // each 32-lane native wave into its own logical subwave when the host wave
+    // is wider, and selects the matching 32-bit ballot word.
+    CHECK(hlsl.Source.find("g_lane = hostLane & 31u;") != std::string::npos);
+    CHECK(hlsl.Source.find("g_wave = hostLane / 32u;") != std::string::npos);
+    CHECK(hlsl.Source.find("g_wave == 0u ? b.x : g_wave == 1u ? b.y") != std::string::npos);
+    CHECK(hlsl.Source.find("g_wave * WAVE + (i & (WAVE - 1u))") != std::string::npos);
+}
+
 TEST_CASE("A wave64 mask with no register after its destination is unsupported", "[graphics][shaders][rdna2]")
 {
     // m0 has no register pair, so a wave64 compare can't write its mask there.
