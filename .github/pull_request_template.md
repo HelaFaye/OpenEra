@@ -1,7 +1,7 @@
 <!-- Please read CONTRIBUTING.md first: clean-room rules, the checks CI runs, and commit message format. -->
 
 ## Summary
-<!-- What changed and why. Link related issues (e.g. "Closes #12"). -->
+<!-- What changed and why. Link related issues where the tracker is enabled; otherwise link related PRs and disclose the issue-tracker limitation. -->
 
 ## Reviewer notes
 <!-- Design decisions, trade-offs, or anything that needs a closer look. Delete if none. -->
