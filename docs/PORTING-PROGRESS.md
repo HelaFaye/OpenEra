@@ -14,7 +14,7 @@ This is the authoritative current status for the active OpenEra workstream. Hist
 
 ### PR #23 — OpenEra-local profiles and transactional saves
 
-- [PR #23](https://github.com/HelaFaye/OpenEra/pull/23), branch `integration/profile-save-foundations-20261219`, current branch head `0b380c6e28ec6c5170a131a9eb7659aa47620010` (docs-only refresh atop validated source head `f57b9560d7fbf79f43b3966111690721d7da79c1`), base `main`.
+- [PR #23](https://github.com/HelaFaye/OpenEra/pull/23), branch `integration/profile-save-foundations-20261219`, current branch head `ec23cf3ea8dc7dcbac92c82d41ea742cb4a1babd` (docs-only refresh atop validated source head `f57b9560d7fbf79f43b3966111690721d7da79c1`), base `main`.
 - Open, draft and mergeable. Prior head `f83a3ef...` passed all four jobs in [workflow #50532853940](https://github.com/HelaFaye/OpenEra/actions/runs/50532853940), with 339/339 tests under both compilers. Current-head [workflow #50535214101](https://github.com/HelaFaye/OpenEra/actions/runs/50535214101) has Clang-CL (339/339), clang-format/clang-tidy and compatibility docs green; MSVC + C++ Core Check remained in progress at the last check.
 - Integrates the OpenEra-local persistent profile catalog and transactional save store from focused PRs [#4](https://github.com/HelaFaye/OpenEra/pull/4) and [#8](https://github.com/HelaFaye/OpenEra/pull/8), including cross-component isolation/persistence coverage.
 - Boundary: the profile UUID is OpenEra-local, not an XUID or XUserHandle. No Xbox sign-in, authenticated identity, public XUser/XGameSave export implementation, provider/cloud sync, conflict resolution or production long-path support is claimed.
@@ -22,7 +22,7 @@ This is the authoritative current status for the active OpenEra workstream. Hist
 ### PR #24 — DirectStorage physical-page destinations
 
 - [PR #24](https://github.com/HelaFaye/OpenEra/pull/24), branch `feat/dstorage-physical-pages-20261219`, head `aa939af9e158a6dd07f8f2d8a6e328b71e4219f3`, last tested against PR #23 base `f83a3efeb83c689051057b34b00fd64e198e2305`.
-- Open and draft; GitHub's latest metadata flag has returned `mergeable=true` after refresh, but the base comparison remains diverged and two commits behind. The old exact-head [workflow #50532906329](https://github.com/HelaFaye/OpenEra/actions/runs/50532906329) passed all four jobs with 343/343 tests under both compilers on the former base. Comparing the current PR #23 head `f57b956...` with PR #24 head `aa939af...` reports `diverged`, 57 commits ahead and one behind; the diff remains the expected seven DirectStorage files. Merge-forward the latest PR #23 base, then rerun exact-head CI.
+- Open and draft; GitHub's latest metadata flag has returned `mergeable=true` after refresh, but the base comparison remains diverged and three commits behind. The old exact-head [workflow #50532906329](https://github.com/HelaFaye/OpenEra/actions/runs/50532906329) passed all four jobs with 343/343 tests under both compilers on the former base. Comparing the current PR #23 branch head `ec23cf3...` with PR #24 head `aa939af...` reports `diverged`, 57 commits ahead and one behind; the diff remains the expected seven DirectStorage files. Merge-forward the latest PR #23 base, then rerun exact-head CI.
 - The four DirectStorage-specific tests passed in both compiler suites: cross-page physical destination writes, invalid page-list/offset rejection, raw queue-shim request completion, and zlib queue-shim request completion.
 - The earlier formatting failure in `StorageTransfer.cpp`, `StorageTransfer.h`, `StorageShimTests.cpp` and `StorageTransferTests.cpp` was resolved. The current exact-head formatter job is green; do not keep the old failure as a current blocker.
 - Scope: raw and zlib physical-page destinations through OpenEra's `PhysicalMemory` abstraction. BCPack remains unsupported. No title/hardware behavior is claimed.
@@ -31,12 +31,12 @@ This is the authoritative current status for the active OpenEra workstream. Hist
 
 - [PR #25](https://github.com/HelaFaye/OpenEra/pull/25), branch `docs/sixera-boundary-handoff-20261219`, updated head `f3e69dc3108f1fafbab01e305b1d8a23187b16e4`, base `main`.
 - Open, draft and mergeable. This is documentation-only and leaves `CONTRIBUTING.md`, runtime source, and OpenEra dependencies unchanged.
-- Exact-head workflow [#50535088710](https://github.com/HelaFaye/OpenEra/actions/runs/50535088710) passed all four jobs on updated head `f3e69dc3108f1fafbab01e305b1d8a23187b16e4`.
+- Previous exact-head workflow [#50535088710](https://github.com/HelaFaye/OpenEra/actions/runs/50535088710) passed all four jobs on `f3e69dc...`. Latest boundary-doc head `ceae6e5d6eeafe78646be85b06d3ed8cf99c6eb0` has new exact-head workflow [#50535949090](https://github.com/HelaFaye/OpenEra/actions/runs/50535949090) queued.
 
 
 ## Current stack synchronization blocker
 
-PR #24 is not currently mergeable with PR #23's latest branch head. The last green PR #24 run validates head `aa939af...` on base `f83a3ef...`; PR #23 has moved to `f57b956...`. The compare is 57 commits ahead and one behind, with the seven-file DirectStorage diff intact. Do not merge PR #24 until its branch contains the current PR #23 base and its own exact-head CI passes again.
+PR #24 is not synchronized with PR #23's latest branch head. The last green PR #24 run validates head `aa939af...` on base `f83a3ef...`; PR #23 has moved to `f57b956...`. The compare is 57 commits ahead and one behind, with the seven-file DirectStorage diff intact. Do not merge PR #24 until its branch contains the current PR #23 base and its own exact-head CI passes again.
 
 ## DirectStorage contract and provenance boundary
 
@@ -58,7 +58,7 @@ BCPack algorithm and table provenance remain separate. No exceptional VIctory BC
 | PR template | The current template asks for Summary, Reviewer notes, Public references, Testing and Checklist. PR #22–#25 bodies should retain those sections; older PR bodies have been aligned. |
 | Issue linkage | GitHub Issues are disabled (`has_issues=false`). Do not invent issue numbers or instruct contributors to open an issue. Link related PRs; use a focused PR as the review/tracking unit. |
 | Community announcement | No verifiable pre-work Discord announcement was found. Do not claim one occurred; announce before the next substantial OpenEra workstream and retain a link where available. |
-| Verification | PR #22 exact-head CI passed all four jobs; PR #23's latest run is partially green with MSVC still running; PR #24's prior-head CI passed all four jobs but its stack is now one commit behind/diverged; PR #25's updated exact-head CI passed all four jobs. CI does not prove game compatibility, FEX/Wine execution, GPU correctness or hardware qualification. |
+| Verification | PR #22 exact-head CI passed all four jobs; PR #23's latest code-head run is partially green with MSVC still running; PR #24's prior-head CI passed all four jobs but its stack is three commits behind/diverged; PR #25's previous docs head passed all four jobs and its latest doc head has a queued exact-head run. CI does not prove game compatibility, FEX/Wine execution, GPU correctness or hardware qualification. |
 | SixEra boundary | Documented separately in PR #25. SixEra's VIctory source pin, GTA-specific behavior and native ports are not OpenEra dependencies or blanket-approved backports. Any backport must pass OpenEra's original policy independently. |
 
 ## Documentation inventory
