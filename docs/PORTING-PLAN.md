@@ -20,7 +20,7 @@ OpenEra is not to become a title-specific renderer fork. VIctory's game-specific
 ## Ordered workstreams
 
 ### 0. Integrate the existing local profile and save-store foundations
-Status: in progress.
+Status: implemented on draft PR #23; awaiting Windows CI and review.
 
 - Combine the existing OpenEra-local profile catalog and transactional save-store changes on a review branch without merging either draft PR.
 - Keep CMake source/test registration additive and run both feature test suites together.
@@ -42,12 +42,13 @@ Status: blocked on independent interface evidence; backend integration is prereq
 - Report offline behavior accurately; do not represent local profiles as Xbox sign-in or local saves as cloud sync.
 
 ### 2. DirectStorage completion
-Status: partial implementation exists; next technical port candidate after workstream 0.
+Status: physical-page destination support is implemented on stacked draft PR #24; exact-head Windows validation remains outstanding.
 
 - Preserve OpenEra's current queue, file-read, and zlib implementation.
-- Investigate physical-page destination support using OpenEra's physical-memory abstractions and public request semantics.
-- Investigate BCPack algorithm integration separately from VIctory's exceptional table data. No table import until provenance/license review is complete.
-- Add tests for ordering, error propagation, queue closure, bounds, partial reads, decompression, and physical-page destinations.
+- PR #24 adds raw and zlib-compressed writes to physical-page destinations through OpenEra's PhysicalMemory Reserve/Map/Release abstraction. The page list is snapshotted when the submitted request executes; the destination offset is within its first 64 KiB page.
+- Keep BCPack requests explicitly unsupported until algorithm code and VIctory's exceptional table data have separate provenance/license reviews. No table import is approved by this plan.
+- PR #24 adds focused physical-page destination tests for a cross-page write, preserved surrounding bytes, malformed page lists, and offset validation. These tests are registered but have not yet run on Windows.
+- Add broader integration coverage for storage queue ordering, error propagation, queue closure, bounds, partial reads, and raw/zlib page destinations.
 - Adopt a shared scheduler/priority implementation only after semantics are grounded and measured.
 
 ### 3. XMA2 audio
