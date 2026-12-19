@@ -20,7 +20,7 @@ OpenEra is not to become a title-specific renderer fork. VIctory's game-specific
 ## Ordered workstreams
 
 ### 0. Integrate the existing local profile and save-store foundations
-Status: in progress.
+Status: implemented on review branch; exact-head CI passed; awaiting review/merge.
 
 - Combine the existing OpenEra-local profile catalog and transactional save-store changes on a review branch without merging either draft PR.
 - Keep CMake source/test registration additive and run both feature test suites together.
@@ -42,13 +42,15 @@ Status: blocked on independent interface evidence; backend integration is prereq
 - Report offline behavior accurately; do not represent local profiles as Xbox sign-in or local saves as cloud sync.
 
 ### 2. DirectStorage completion
-Status: partial implementation exists; next technical port candidate after workstream 0.
+Status: partial implementation exists; physical-page destination candidate is under review and awaits formatting-only CI repair.
 
 - Preserve OpenEra's current queue, file-read, and zlib implementation.
 - Investigate physical-page destination support using OpenEra's physical-memory abstractions and public request semantics.
 - Investigate BCPack algorithm integration separately from VIctory's exceptional table data. No table import until provenance/license review is complete.
 - Add tests for ordering, error propagation, queue closure, bounds, partial reads, decompression, and physical-page destinations.
 - Adopt a shared scheduler/priority implementation only after semantics are grounded and measured.
+
+Current physical-page candidate (2026-12-19): [PR #24](https://github.com/HelaFaye/OpenEra/pull/24), head `05b84baaeabde9aa50ce882968fae8854269a973`, stacked on PR #23. [Workflow #50524859133](https://github.com/HelaFaye/OpenEra/actions/runs/50524859133) passed MSVC + C++ Core Check/CTest, Clang-CL/CTest, clang-tidy, and compatibility docs. The only failing gate was clang-format in `StorageShims.cpp`, `StorageTransfer.cpp`, `StorageTransfer.h`, `StorageShimTests.cpp`, and `StorageTransferTests.cpp`; GitHub uploaded formatter output as artifact `17324591739`. Do not mark the feature complete or merge until formatter output is applied and a fresh exact-head run passes.
 
 ### 3. XMA2 audio
 Status: APU allocator foundation exists; streaming decode remains missing.
