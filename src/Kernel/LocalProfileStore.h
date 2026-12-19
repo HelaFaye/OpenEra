@@ -37,7 +37,7 @@ class LocalProfileStore
 public:
     static constexpr size_t kMaximumDisplayNameBytes = 128;
 
-    explicit LocalProfileStore(std::filesystem::path root);
+    explicit LocalProfileStore(const std::filesystem::path& root);
 
     [[nodiscard]] LocalProfileError CreateProfile(std::string_view displayName, LocalProfile& profile);
     [[nodiscard]] LocalProfileError GetProfile(std::string_view id, LocalProfile& profile) const;
