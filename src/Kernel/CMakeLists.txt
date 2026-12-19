@@ -7,6 +7,8 @@ add_library(OpenEraKernel STATIC
     ShimModule.cpp
     StubRegistry.h
     StubRegistry.cpp
+    LocalProfileStore.h
+    LocalProfileStore.cpp
     TitleFileSystem.h
     TitleFileSystem.cpp
     FileShims.h
