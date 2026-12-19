@@ -23,7 +23,7 @@ OpenEra is not to become a title-specific renderer fork. VIctory's game-specific
 
 ### 0. Integrate the existing local profile and save-store foundations
 
-**Status:** Implemented on draft PR #23. Exact-head workflow [#50530344771](https://github.com/HelaFaye/OpenEra/actions/runs/50530344771) passed all four jobs on head `9fb0c1caa112cb5ed6200eb5183036acab2bcc22`: MSVC + C++ Core Check/CTest, Clang-CL/CTest, clang-format/clang-tidy, and compatibility docs. This commit only refreshes status/handoff documentation; its resulting head requires its own workflow.
+**Status:** Implemented on draft PR #23. Exact-head workflow [#50531334131](https://github.com/HelaFaye/OpenEra/actions/runs/50531334131) passed all four jobs on head `dbdffdb4c808fff61e674af027bd408079ef79f3`: MSVC + C++ Core Check/CTest, Clang-CL/CTest, clang-format/clang-tidy, and compatibility docs. The final handoff update below is docs-only and will receive its own exact-head check.
 
 - OpenEra-local profile catalog and transactional save-store are integrated on the review branch without rewriting source PR history.
 - CMake source/test registration is additive; a cross-component regression covers per-profile save isolation and persistence.
@@ -49,7 +49,7 @@ Public references:
 
 ### 2. DirectStorage completion
 
-**Status:** Partial raw/zlib physical-page destination support is implemented on draft PR #24. The stack is cleanly reconciled to PR #23; GitHub reports PR #24 mergeable.
+**Status:** Partial raw/zlib physical-page destination support is implemented on draft PR #24. The branch is cleanly reconciled to PR #23, and GitHub reports it mergeable. Exact-head workflow [#50531426210](https://github.com/HelaFaye/OpenEra/actions/runs/50531426210) passed all four jobs on `ae61ad6fd12f175f9f97a919974647bda698c65b`.
 
 - PR #24 writes raw and zlib output to physical-page destinations through OpenEra's PhysicalMemory Reserve/Map/Release abstraction.
 - The destination page list is read when the submitted request executes; the byte offset is relative to its first 64-KiB page.
@@ -63,7 +63,7 @@ Public references:
 - Microsoft Learn, [DSTORAGE_REQUEST_OPTIONS](https://learn.microsoft.com/en-us/gaming/gdk/docs/reference/system/dstorage/structs/dstorage_request_options?view=gdk-2604).
 - OpenEra `src/Kernel/PhysicalMemory.h/.cpp` and `src/Kernel/MemoryShims.cpp` define the local page/frame representation and allocate/map/free paths.
 
-Exact pre-format-repair workflow [#50530382576](https://github.com/HelaFaye/OpenEra/actions/runs/50530382576) on head `3e55006b8053b1b6f96d8bdc2424f8bc2385dd9c`: MSVC + C++ Core Check/CTest passed; Clang-CL/CTest passed; compatibility docs passed; clang-tidy passed; clang-format failed. Inspection of artifact [17326209784](https://github.com/HelaFaye/OpenEra/actions/runs/50530382576/artifacts/17326209784) identified three formatting differences in `tests/StorageTransferTests.cpp` (misaligned-page check wrapping, unknown-page initializer wrapping, and unknown-page check wrapping). The exact artifact output is applied in the follow-up branch commit; require all four gates on the new head.
+Exact-head workflow [#50531426210](https://github.com/HelaFaye/OpenEra/actions/runs/50531426210) passed MSVC + C++ Core Check/CTest, Clang-CL/CTest, clang-format/clang-tidy, and compatibility docs on the final source/test head. Formatter review corrected line wrapping in `tests/StorageTransferTests.cpp`; the physical-page implementation and assertions were otherwise unchanged. PR #24 remains draft.
 
 ### 3. XMA2 audio
 
