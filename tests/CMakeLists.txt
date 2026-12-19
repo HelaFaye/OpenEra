@@ -33,6 +33,9 @@ add_executable(OpenEraTests
     ImageMapperTests.cpp
     ImportResolverTests.cpp
     InflateTests.cpp
+    LocalProfileStoreTests.cpp
+    LocalProfileSaveIntegrationTests.cpp
+    LocalSaveStoreTests.cpp
     NativeShaderRenderTests.cpp
     NativeProgramTests.cpp
     LogWindowTests.cpp
@@ -69,12 +72,9 @@ target_link_libraries(OpenEraTests PRIVATE
     OpenEra::CompileOptions
     Catch2::Catch2WithMain)
 
-# Shared test helpers are included as "Support/...".
 target_include_directories(OpenEraTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-
 add_subdirectory(Fixtures)
 
-# Fails assertions on request, for AssertTests.
 add_executable(OpenEraAssertHelper Helpers/AssertHelper.cpp)
 set_target_properties(OpenEraAssertHelper PROPERTIES OUTPUT_NAME AssertHelper)
 target_link_libraries(OpenEraAssertHelper PRIVATE OpenEra::Core OpenEra::CompileOptions)

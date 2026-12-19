@@ -88,10 +88,55 @@ jobs:
           clang-tidy --version
 
       - name: clang-format
+        id: format
+        continue-on-error: true
         shell: pwsh
         run: |
-          $files = git ls-files 'src/*.h' 'src/*.cpp' 'tests/*.h' 'tests/*.cpp'
-          clang-format --dry-run --Werror $files
+          if ($env:GITHUB_EVENT_NAME -eq 'pull_request') {
+            $base = "origin/$env:GITHUB_BASE_REF"
+            $files = @(git diff --name-only "$base...HEAD" | Where-Object { $_ -match '^(src|tests)/.*\.(h|cpp)$' })
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } else {
+            $files = @(git ls-files 'src/*.h' 'src/*.cpp' 'tests/*.h' 'tests/*.cpp')
+          }
+          if ($files.Count -gt 0) {
+            clang-format --dry-run --Werror $files
+            exit $LASTEXITCODE
+          }
+          Write-Host 'No C++ source files changed.'
+      - name: Export clang-formatted repair snapshot
+        if: steps.format.outcome == 'failure'
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_EVENT_NAME -eq 'pull_request') {
+            $base = "origin/$env:GITHUB_BASE_REF"
+            $files = @(git diff --name-only "$base...HEAD" | Where-Object { $_ -match '^(src|tests)/.*\.(h|cpp)$' })
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } else {
+            $files = @(git ls-files 'src/*.h' 'src/*.cpp' 'tests/*.h' 'tests/*.cpp')
+          }
+          $formatted = 0
+          foreach ($file in $files) {
+            if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { continue }
+            clang-format -i $file
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $destination = Join-Path 'formatted-cpp' $file
+            New-Item -ItemType Directory -Force -Path (Split-Path $destination) | Out-Null
+            Copy-Item -LiteralPath $file -Destination $destination -Force
+            $formatted++
+          }
+          if ($formatted -eq 0) {
+            Write-Error 'No formatter repair sources were available.'
+            exit 1
+          }
+      - name: Upload clang-format repair snapshot
+        if: steps.format.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: formatted-cpp-repair-${{ github.sha }}
+          path: formatted-cpp/
+          if-no-files-found: error
+          retention-days: 1
 
       # Pull requests check the files they change (and files including a changed header); pushes to
       # main check every file.
@@ -106,3 +151,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./tools/Invoke-ClangTidy.ps1 -Build build-tidy -Base $env:BASE -ClangTidy $tidy
           exit $LASTEXITCODE
+
+      - name: Enforce clang-format result
+        if: steps.format.outcome == 'failure'
+        shell: pwsh
+        run: exit 1

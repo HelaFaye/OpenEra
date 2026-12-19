@@ -1,10 +1,14 @@
 <!-- Please read CONTRIBUTING.md first: clean-room rules, the checks CI runs, and commit message format. -->
 
 ## Summary
-<!-- What changed and why. Link related issues (e.g. "Closes #12"). -->
+<!-- What changed and why. Link related issues where the tracker is enabled; otherwise link related PRs and disclose the issue-tracker limitation. -->
 
 ## Reviewer notes
 <!-- Design decisions, trade-offs, or anything that needs a closer look. Delete if none. -->
+
+## Public references
+
+<!-- Link public specifications/documentation, OpenEra-observed behavior, or compatible open-source sources. Identify whether code, facts, or only a research lead was used. Include license/notice details for adapted code or data. -->
 
 ## Testing
 <!-- How you verified the change: new/updated tests, compilers used, manual checks. -->
