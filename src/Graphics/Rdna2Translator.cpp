@@ -1885,6 +1885,19 @@ void Translator::EmitDs(const Decoded& decoded)
         }
         Line("}");
     }
+    else if (name == "ds_wrap_rtn_b32")
+    {
+        // Atomic ring-buffer wrap: return the old value, then subtract data0
+        // when possible or add data1 when the subtraction would underflow.
+        // Use a compare-exchange loop because HLSL has no equivalent LDS atomic.
+        Line(std::format(
+            "{{ uint o = 0u; if (act) {{ uint seen = {}; [loop] for (;;) {{ uint next = seen >= {} ? seen - {} : seen + {}; "
+            "uint prior; InterlockedCompareExchange({}, seen, next, prior); if (prior == seen) {{ break; }} seen = prior; }} "
+            "o = seen; }}",
+            at(offset), Vgpr(data0), Vgpr(data0), Vgpr(data1), at(offset)));
+        WriteVector(vdst, "o");
+        Line("}");
+    }
     else if (name == "ds_cmpst_rtn_b32")
     {
         Line(std::format("{{ uint o = 0u; if (act) {{ InterlockedCompareExchange({}, {}, {}, o); }}", at(offset),
