@@ -53,6 +53,8 @@ add_executable(OpenEraTests
     ShimModuleTests.cpp
     SplashTests.cpp
     StubRegistryTests.cpp
+    StorageTransferTests.cpp
+    StorageShimTests.cpp
     ThreadShimTests.cpp
     TextureLayoutTests.cpp
     TimeSyncTests.cpp
