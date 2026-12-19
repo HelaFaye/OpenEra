@@ -1,6 +1,6 @@
 # OpenEra capability-porting progress
 
-Updated: 2026-12-19 (exact-head snapshot; current runs noted below)
+Updated: 2026-12-19 (current-head review snapshot)
 
 This is the authoritative current status for the active OpenEra workstream. Historical debugging and engineering decisions are retained below; do not treat superseded runs as validation of newer revisions.
 
@@ -15,7 +15,7 @@ This is the authoritative current status for the active OpenEra workstream. Hist
 ### PR #23 — OpenEra-local profiles and transactional saves
 
 - [PR #23](https://github.com/HelaFaye/OpenEra/pull/23), branch `integration/profile-save-foundations-20261219`, current branch head `ec23cf3ea8dc7dcbac92c82d41ea742cb4a1babd` (docs-only refresh atop validated source head `f57b9560d7fbf79f43b3966111690721d7da79c1`), base `main`.
-- Open, draft and mergeable. Prior head `f83a3ef...` passed all four jobs in [workflow #50532853940](https://github.com/HelaFaye/OpenEra/actions/runs/50532853940), with 339/339 tests under both compilers. Intermediate exact-head [workflow #50535214101](https://github.com/HelaFaye/OpenEra/actions/runs/50535214101) passed Clang-CL (339/339), clang-format/clang-tidy and compatibility docs, but its MSVC + C++ Core Check job was cancelled after the branch advanced. A fresh exact-head workflow is required for the final documentation snapshot.
+- Open, draft and mergeable at current head `e97f2859b5f2d17671642798dca0f496c44f345d`. Prior feature head `f83a3ef...` passed all four jobs in [#50532853940](https://github.com/HelaFaye/OpenEra/actions/runs/50532853940), with 339/339 tests under both compilers. Intermediate run #50535214101 had its MSVC job cancelled after branch advancement. Current exact-head [#50536138034](https://github.com/HelaFaye/OpenEra/actions/runs/50536138034) was in progress at last inspection: compatibility docs passed; MSVC/Core Check, Clang-CL and lint still running.
 - Integrates the OpenEra-local persistent profile catalog and transactional save store from focused PRs [#4](https://github.com/HelaFaye/OpenEra/pull/4) and [#8](https://github.com/HelaFaye/OpenEra/pull/8), including cross-component isolation/persistence coverage.
 - Boundary: the profile UUID is OpenEra-local, not an XUID or XUserHandle. No Xbox sign-in, authenticated identity, public XUser/XGameSave export implementation, provider/cloud sync, conflict resolution or production long-path support is claimed.
 
