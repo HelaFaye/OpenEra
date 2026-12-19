@@ -317,6 +317,12 @@ LocalSaveError WithStoreLock(const std::filesystem::path& root, Function&& funct
     try
     {
         const std::scoped_lock processLock(ProcessStoreMutex());
+        std::error_code directoryError;
+        std::filesystem::create_directories(root, directoryError);
+        if (directoryError)
+        {
+            return LocalSaveError::IoError;
+        }
         StoreFileLock fileLock(root);
         if (!fileLock.Acquired())
         {
@@ -1121,7 +1127,7 @@ LocalSaveStore::Update::~Update()
     Abort();
 }
 
-LocalSaveStore::Update::Update(Update&& other) noexcept
+LocalSaveStore::Update::Update(Update&& other)
     : m_state(std::move(other.m_state))
     , m_container(std::move(other.m_container))
     , m_baseRevision(other.m_baseRevision)
