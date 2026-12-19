@@ -110,3 +110,10 @@ A fresh update to this pull request is required to emit a new `pull_request` syn
 - MSVC + C++ Core Check configured successfully and compiled most targets, then stopped on C26440 for the private move-taking `LocalSaveStore::Update` constructor. The constructor only moves `shared_ptr` and `std::string`; the declaration and definition are now explicitly `noexcept`.
 - Clang-CL built and ran 363 tests; 361 passed and two assertions failed. The ownership test expected the moved transaction to change containers, contrary to move semantics; expectations now follow the moved transaction's original container. The DS counter regression expected unparenthesized generated HLSL; the assertion now matches the translator's parenthesized subtraction expression. The checks for return-only VDST writes passed.
 - These corrections are on the updated candidate branch. A new exact-head CI result is required; no merge is authorized by this record.
+
+
+## 2026-12-19 — Duplicate exception specification correction
+
+- The follow-up head `7bd6b543f59daa315edca238f5f23e4b3733c11d` accidentally duplicated the `noexcept` token on the private `LocalSaveStore::Update` constructor definition while the declaration had a single valid exception specification.
+- Clang-CL exact-head run [#50518862041](https://github.com/HelaFaye/OpenEra/actions/runs/50518862041) stopped during compilation at this syntax error. The MSVC and clang-tidy jobs were still running at the time and are left intact.
+- Removed the duplicate token only. The declaration and definition each now have exactly one `noexcept`; a fresh exact-head CI run is required.
