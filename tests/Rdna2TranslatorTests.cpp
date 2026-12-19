@@ -134,8 +134,8 @@ TEST_CASE("Subword LDS stores use atomic masked updates", "[graphics][shaders][r
         .Ds("ds_write_b16_d16_hi", 0, V(5), V(6), 0, 6);
     const auto hlsl = Translate(Ended(program), ShaderStage::Compute, {8, 1, 1});
 
-    CHECK(hlsl.Source.find("uint mask = (0xFFu << s)") != std::string::npos);
-    CHECK(hlsl.Source.find("uint mask = (0xFFFFu << s)") != std::string::npos);
+    CHECK(hlsl.Source.find("uint mask = (255u << s)") != std::string::npos);
+    CHECK(hlsl.Source.find("uint mask = (65535u << s)") != std::string::npos);
     CHECK(hlsl.Source.find("(seen & ~mask) | data") != std::string::npos);
     CHECK(hlsl.Source.find("InterlockedCompareExchange") != std::string::npos);
     CHECK(hlsl.Source.find("InterlockedAnd") == std::string::npos);
