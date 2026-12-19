@@ -62,7 +62,7 @@ public:
 
         Update(const Update&) = delete;
         Update& operator=(const Update&) = delete;
-        Update(Update&& other);
+        Update(Update&& other) noexcept;
         Update& operator=(Update&& other) noexcept;
 
         // A blob can be written or deleted at most once per update.
@@ -81,7 +81,8 @@ public:
         std::string m_container;
         uint64_t m_baseRevision = 0;
         uint64_t m_writtenBytes = 0;
-        std::map<std::string, std::optional<std::vector<std::byte>>, std::less<>> m_changes;
+        using ChangeMap = std::map<std::string, std::optional<std::vector<std::byte>>, std::less<>>;
+        std::unique_ptr<ChangeMap> m_changes;
         bool m_active = false;
     };
 
