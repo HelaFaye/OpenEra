@@ -126,7 +126,7 @@ TEST_CASE("Compute shaders share LDS and wait at barriers", "[graphics][shaders]
     CHECK(hlsl.Source.find("GroupMemoryBarrierWithGroupSync") != std::string::npos);
 }
 
-TEST_CASE("Masked LDS OR atomics preserve unmasked bits and return old values only for rtn", "[graphics][shaders][rdna2]")
+TEST_CASE("DS masked OR atomics translate both return modes", "[graphics][shaders][rdna2]")
 {
     Program program;
     program.Ds("ds_mskor_b32", 4, V(1), V(2), V(3), 4)
