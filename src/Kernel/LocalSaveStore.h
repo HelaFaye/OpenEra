@@ -75,7 +75,7 @@ public:
 
     private:
         friend class LocalSaveStore;
-        Update(std::shared_ptr<State> state, std::string container, uint64_t revision noexcept;
+        Update(std::shared_ptr<State> state, std::string container, uint64_t revision) noexcept;
 
         std::shared_ptr<State> m_state;
         std::string m_container;

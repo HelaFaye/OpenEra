@@ -1,7 +1,7 @@
 # Combined integration validation
 
 **Candidate reviewed:** `integration/all-open-prs-20261219`  
-**Current candidate source revision:** `c3d34e33aef9ee656981df2ceb6b56d99b1b41a5`  
+**Current candidate source revision:** `0578f5d1176656cc348f9cba109fa20d31a4ee44`  
 **Target:** Windows x64 OpenEra runtime and tests.
 
 This document tracks validation of the combined OpenEra candidate. Testing individual feature revisions is useful, but it does not replace building and testing their combined tree.
@@ -94,3 +94,10 @@ A fresh update to this pull request is required to emit a new `pull_request` syn
 - Clang-CL completed the 363-test suite with two failed assertions. The move-assignment case expected the update transaction to change its bound save-container identity. A move transfers the complete transaction, including its original container identity; the test now asserts that the staged blob is committed to the source transaction's original container and that the destination object's prior staged data is discarded.
 - The LDS counter test expected `uint next = v2 - seen;`, while the translator's explicit-parentheses output is `uint next = (v2 - seen);`. The assertion now matches the emitted code; no atomic algorithm or opcode semantics are changed.
 - Exact-head Windows build/tests and static analysis must be rerun after these changes. No FEX/Wine, Vulkan, D3D12, GameCore title, or hardware qualification is claimed.
+
+
+## 2026-12-19 — Move constructor signature and regression expectations
+
+- The follow-up commit `0578f5d1176656cc348f9cba109fa20d31a4ee44` corrected the private Update constructor to be explicitly non-throwing, fixed the move-assignment test to preserve the transaction's original container identity, and updated the LDS reverse-subtract expectation to the actual parenthesized output.
+- A final declaration check caught that the first generated header edit put `noexcept` inside the final parameter declaration. This was corrected in a separate forward-only commit before treating the candidate as buildable or updating downstream pins.
+- Exact-head CI for the corrected declaration is required; no pass is claimed for the intermediate commit.
