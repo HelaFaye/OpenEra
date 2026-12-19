@@ -1,3 +1,12 @@
+
+## 2026-12-19 — PR #23 exact-head Windows failures and follow-up
+
+- Exact PR #23 head `d9bad95db631d5598b8b724b96a13cc6accb9338` workflow [#50517240212](https://github.com/HelaFaye/OpenEra/actions/runs/50517240212): compatibility docs passed; MSVC + Core Check and Clang-CL each reported 338/339 tests passing. The sole failure was the new profile/save integration test at `CreateContainer("campaign")`, returning `IoError`. Existing standalone profile and save tests passed.
+- The integration fixture combined the OS temp directory with a catalog/profile/title/SCID/container hierarchy and WriteFileAtomically's additional temporary-file suffix. This likely exceeded Windows' legacy MAX_PATH path limit. To keep this test focused on profile isolation, the fixture now uses short path components (`P/p/Profiles/<uuid>/T/t`). This does not claim or add production long-path support; that is a separate requirement and should be tested independently.
+- Applied the exact clang-tidy corrections previously found: forward callable references, const file locks, `auto` for bit-cast sizes, const-reference path constructor parameters, unnecessary-move removal, non-nested filesystem error flow, explicit parentheses, observable cleanup diagnostics, const manifest initialization, named move parameters, explicit non-throwing private Update construction, and static constexpr style.
+- Renamed the save path-safety test's constexpr identifiers to the required `kContainer`/`kBlob` naming.
+- Exact-head MSVC/Core Check, Clang-CL, clang-format and clang-tidy must be rerun. PR #24 is stacked on PR #23 and needs its own exact-head checks after the base advances.
+
 # OpenEra capability-porting progress
 
 Updated: 2026-12-19

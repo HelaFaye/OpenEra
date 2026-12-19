@@ -173,7 +173,7 @@ bool ReadText(OpenEra::Core::ByteReader& reader, uint32_t length, std::string& t
     }
     bytes.clear();
     bytes.reserve(32 + manifest.ServiceConfigurationId.size() + manifest.ContainerName.size() +
-                  manifest.Blobs.size() * 80);
+                  (manifest.Blobs.size() * 80));
     AppendText(bytes, kManifestMagic);
     AppendU32(bytes, kManifestVersion);
     AppendU64(bytes, manifest.Revision);
@@ -317,12 +317,12 @@ LocalSaveError WithStoreLock(const std::filesystem::path& root, Function&& funct
     try
     {
         const std::scoped_lock processLock(ProcessStoreMutex());
-        StoreFileLock fileLock(root);
+        const StoreFileLock fileLock(root);
         if (!fileLock.Acquired())
         {
             return LocalSaveError::IoError;
         }
-        return function();
+        return std::forward<Function>(function)();
     }
     catch (const std::bad_alloc&)
     {
@@ -361,7 +361,7 @@ bool ReadFileBytes(const std::filesystem::path& path, size_t maximumBytes, std::
         return false;
     }
     static_assert(sizeof(size_t) == sizeof(length.QuadPart));
-    const size_t fileBytes = std::bit_cast<size_t>(length.QuadPart);
+    const auto fileBytes = std::bit_cast<size_t>(length.QuadPart);
     if (fileBytes > maximumBytes)
     {
         CloseHandle(file);
@@ -545,8 +545,12 @@ LocalSaveError LoadContainerManifest(const LocalSaveStore::State& state, std::st
             return result;
         }
         std::error_code error;
-        return std::filesystem::exists(directory, error) ? LocalSaveError::CorruptData
-                                                         : (error ? LocalSaveError::IoError : LocalSaveError::NotFound);
+        const bool directoryExists = std::filesystem::exists(directory, error);
+        if (error)
+        {
+            return LocalSaveError::IoError;
+        }
+        return directoryExists ? LocalSaveError::CorruptData : LocalSaveError::NotFound;
     }
     if (manifest.ServiceConfigurationId != state.ServiceConfigurationId || manifest.ContainerName != container)
     {
@@ -662,9 +666,15 @@ void CleanupUnreferencedBlobs(const std::filesystem::path& containerDirectory, c
             }
         }
     }
+    catch (const std::exception& exception)
+    {
+        OutputDebugStringA("OpenEra local save cleanup failed: ");
+        OutputDebugStringA(exception.what());
+        OutputDebugStringA("\n");
+    }
     catch (...)
     {
-        // Cleanup is best effort; the committed manifest remains authoritative.
+        OutputDebugStringA("OpenEra local save cleanup failed with an unknown exception.\n");
     }
 }
 
@@ -816,12 +826,13 @@ LocalSaveError CommitUpdate(const std::shared_ptr<LocalSaveStore::State>& state,
 }
 } // namespace
 
-LocalSaveStore::LocalSaveStore(std::filesystem::path profileTitleDirectory, std::string_view serviceConfigurationId)
-    : LocalSaveStore(std::move(profileTitleDirectory), serviceConfigurationId, Limits{})
+LocalSaveStore::LocalSaveStore(const std::filesystem::path& profileTitleDirectory,
+                               std::string_view serviceConfigurationId)
+    : LocalSaveStore(profileTitleDirectory, serviceConfigurationId, Limits{})
 {
 }
 
-LocalSaveStore::LocalSaveStore(std::filesystem::path profileTitleDirectory, std::string_view serviceConfigurationId,
+LocalSaveStore::LocalSaveStore(const std::filesystem::path& profileTitleDirectory, std::string_view serviceConfigurationId,
                                Limits limits)
 {
     if (!ValidName(serviceConfigurationId) || limits.MaximumUpdateBytes == 0 || limits.MaximumTitleBytes == 0 ||
@@ -829,7 +840,7 @@ LocalSaveStore::LocalSaveStore(std::filesystem::path profileTitleDirectory, std:
     {
         throw std::invalid_argument("invalid local save-store SCID or limits");
     }
-    auto root = std::filesystem::absolute(std::move(profileTitleDirectory)).lexically_normal();
+    auto root = std::filesystem::absolute(profileTitleDirectory).lexically_normal();
     const auto scidHash = HashName(serviceConfigurationId);
     if (!scidHash)
     {
@@ -893,7 +904,7 @@ LocalSaveError LocalSaveStore::CreateContainer(std::string_view name)
                              {
                                  return LocalSaveError::IoError;
                              }
-                             Manifest empty{.Revision = 0,
+                             const Manifest empty{.Revision = 0,
                                             .ServiceConfigurationId = m_state->ServiceConfigurationId,
                                             .ContainerName = container,
                                             .Blobs = {}};
@@ -1108,7 +1119,7 @@ LocalSaveError LocalSaveStore::ReadBlob(std::string_view container, std::string_
     return loaded;
 }
 
-LocalSaveStore::Update::Update(std::shared_ptr<State> state, std::string container, uint64_t revision)
+LocalSaveStore::Update::Update(std::shared_ptr<State> state, std::string container, uint64_t revision) noexcept
     : m_state(std::move(state))
     , m_container(std::move(container))
     , m_baseRevision(revision)
