@@ -1859,8 +1859,7 @@ void Translator::EmitDs(const Decoded& decoded)
     }
     else if (name == "ds_read_u8" || name == "ds_read_i8" || name == "ds_read_i16" ||
              name == "ds_read_u16" || name == "ds_read_u8_d16" || name == "ds_read_u8_d16_hi" ||
-             name == "ds_read_i8_d16" || name == "ds_read_i8_d16_hi" || name == "ds_read_u16_d16" ||
-             name == "ds_read_u16_d16_hi" || name == "ds_read_u16_d16_hi")
+             name == "ds_read_i8_d16" || name == "ds_read_i8_d16_hi" || name == "ds_read_u16_d16" || name == "ds_read_u16_d16_hi")
     {
         const bool packedD16 = name.ends_with("_d16") || name.ends_with("_d16_hi");
         const bool highHalf = name.ends_with("_hi");
