@@ -42,7 +42,7 @@ int32_t WritePhysicalPageDestination(PhysicalMemory& physicalMemory, std::span<c
 
     const uint64_t dataBytes{data.size()};
     const uint64_t coveredBytes = pageOffset + dataBytes;
-    const uint64_t pageCount = (coveredBytes / kPageBytes) + (coveredBytes % kPageBytes != 0);
+    const uint64_t pageCount = (coveredBytes / kPageBytes) + static_cast<uint64_t>(coveredBytes % kPageBytes != 0);
     if (pageCount == 0 || pageCount > pages.size() ||
         pageCount > std::numeric_limits<size_t>::max() / kPageBytes)
     {
@@ -98,9 +98,8 @@ int32_t WritePhysicalPageDestination(PhysicalMemory& physicalMemory, std::span<c
             {
                 std::ignore = physicalMemory.Release(reservation);
             }
-            catch (...)
+            catch (...) // NOLINT(bugprone-empty-catch): releasing a failed temporary mapping is best effort.
             {
-                // NOLINT(bugprone-empty-catch): releasing a failed temporary mapping is best effort.
             }
         }
         return std::bit_cast<int32_t>(0x8007'000EU); // E_OUTOFMEMORY
@@ -113,7 +112,7 @@ int32_t WritePhysicalPageDestination(PhysicalMemory& physicalMemory, std::span<c
             {
                 std::ignore = physicalMemory.Release(reservation);
             }
-            catch (...)
+            catch (...) // NOLINT(bugprone-empty-catch): reservation release is best effort after another failure.
             {
             }
         }

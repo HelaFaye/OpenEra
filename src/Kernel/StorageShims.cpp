@@ -278,7 +278,7 @@ std::string_view RequestFailure(uint64_t options) noexcept
         throw std::invalid_argument("physical-page destination size overflows");
     }
     const uint64_t covered = offset + byteCount;
-    const uint64_t count = covered / kPageBytes + (covered % kPageBytes != 0);
+    const uint64_t count = (covered / kPageBytes) + static_cast<uint64_t>(covered % kPageBytes != 0);
     const size_t pageCount{count};
     const auto* const list = std::bit_cast<const volatile uint64_t*>(request.Destination);
     const std::span<const volatile uint64_t> pageList(list, pageCount);
@@ -333,9 +333,8 @@ std::string_view RequestFailure(uint64_t options) noexcept
             Record(std::format("queue::request options {:#x}", request.Options),
                    std::format("failed: {}", RequestFailure(request.Options)));
         }
-        catch (...)
+        catch (...) // NOLINT(bugprone-empty-catch): recording a rejected option is best effort.
         {
-            // NOLINT(bugprone-empty-catch): recording a rejected option is best effort.
         }
         return kNotImplementedResult;
     }

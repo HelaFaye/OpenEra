@@ -67,8 +67,8 @@ class PageAllocation
 public:
     PageAllocation()
         : m_memory(PhysicalMemory::Instance())
+        , m_allocated(m_memory.Allocate(m_pages, false))
     {
-        m_allocated = m_memory.Allocate(m_pages, false);
     }
 
     ~PageAllocation()
@@ -145,7 +145,7 @@ public:
         REQUIRE(resolved.has_value());
 
         auto* const getFactory = FromShimProc<GetFactoryFunction>(resolved->Export->Proc);
-        GUID iid{};
+        const GUID iid{};
         REQUIRE(getFactory(&iid, &m_factory) == S_OK);
         REQUIRE(m_factory != nullptr);
 
@@ -236,19 +236,19 @@ void CheckPhysicalPageRequest(std::span<const std::byte> source, std::span<const
 TEST_CASE("DirectStorage raw physical-page requests complete through the registered queue shim",
           "[storage][physical][shim]")
 {
-    constexpr std::array source = {std::byte{0x10}, std::byte{0x11}, std::byte{0x12}, std::byte{0x13},
+    constexpr std::array kSource = {std::byte{0x10}, std::byte{0x11}, std::byte{0x12}, std::byte{0x13},
                                    std::byte{0x14}, std::byte{0x15}, std::byte{0x16}, std::byte{0x17}};
-    CheckPhysicalPageRequest(source, source, false, 8, 8);
+    CheckPhysicalPageRequest(kSource, kSource, false, 8, 8);
 }
 
 TEST_CASE("DirectStorage zlib physical-page requests complete through the registered queue shim",
           "[storage][physical][shim]")
 {
-    constexpr std::array compressed = {
+    constexpr std::array kCompressed = {
         std::byte{0x78}, std::byte{0x9C}, std::byte{0xCB}, std::byte{0x48}, std::byte{0xCD},
         std::byte{0xC9}, std::byte{0xC9}, std::byte{0x07}, std::byte{0x00}, std::byte{0x06},
         std::byte{0x2C}, std::byte{0x02}, std::byte{0x15}};
-    constexpr std::array expected = {
+    constexpr std::array kExpected = {
         std::byte{0x68}, std::byte{0x65}, std::byte{0x6C}, std::byte{0x6C}, std::byte{0x6F}};
-    CheckPhysicalPageRequest(compressed, expected, true, 13, 5);
+    CheckPhysicalPageRequest(kCompressed, kExpected, true, 13, 5);
 }

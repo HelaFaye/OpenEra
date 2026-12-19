@@ -36,23 +36,24 @@ TEST_CASE("DirectStorage writes a destination across physical-page boundaries", 
     std::memset(initial, 0xA5, static_cast<size_t>(2 * kPageBytes));
     REQUIRE(physical.Release(initial));
 
-    constexpr std::array data = {
+    constexpr std::array kData = {
         std::byte{0x10}, std::byte{0x11}, std::byte{0x12}, std::byte{0x13},
         std::byte{0x14}, std::byte{0x15}, std::byte{0x16}, std::byte{0x17},
         std::byte{0x18}, std::byte{0x19}, std::byte{0x1A}
     };
-    CHECK(WritePhysicalPageDestination(physical, pages, kPageBytes - 3, data) == 0);
+    CHECK(WritePhysicalPageDestination(physical, pages, kPageBytes - 3, kData) == 0);
 
     void* const verify = physical.Reserve(2 * kPageBytes, kPageBytes, false, 0);
     REQUIRE(verify != nullptr);
     REQUIRE(physical.Map(verify, pages.size(), pages));
-    const auto* const bytes = static_cast<const std::byte*>(verify);
-    CHECK(bytes[kPageBytes - 4] == std::byte{0xA5});
-    for (size_t index = 0; index < data.size(); ++index)
+    const std::span<const std::byte> bytes(static_cast<const std::byte*>(verify), 2 * kPageBytes);
+    const std::span<const std::byte> expected(kData);
+    CHECK(bytes.subspan(kPageBytes - 4).front() == std::byte{0xA5});
+    for (size_t index = 0; index < expected.size(); ++index)
     {
-        CHECK(bytes[kPageBytes - 3 + index] == data[index]);
+        CHECK(bytes.subspan(kPageBytes - 3 + index).front() == expected.subspan(index).front());
     }
-    CHECK(bytes[kPageBytes - 3 + data.size()] == std::byte{0xA5});
+    CHECK(bytes.subspan(kPageBytes - 3 + expected.size()).front() == std::byte{0xA5});
     REQUIRE(physical.Release(verify));
     CHECK(physical.Free(pages));
 }

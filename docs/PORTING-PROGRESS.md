@@ -1,3 +1,10 @@
+## 2026-12-19 — PR #24 DirectStorage tidy and bounds-safe test follow-up
+
+- PR #24 exact head `45a1b71235a8af1f2b054664fce78a6dd1d550dc` had not yet passed the stacked profile/save integration test inherited from PR #23; that shared fixture now has its path-length correction on PR #23 and will be retested after the base is advanced.
+- The DirectStorage-specific clang-tidy log identified implicit boolean-to-`uint64_t` page-rounding terms, an unparenthesized division/addition expression, two best-effort empty catches, non-`k` constexpr test identifiers, a non-const GUID, a late member initialization, and unchecked test array indexing.
+- Page-count rounding now casts the boolean term explicitly and groups division before addition. Cleanup-only catches now carry a narrow same-line `NOLINT(bugprone-empty-catch)` reason. Tests use `kData`/`kSource`/`kCompressed`/`kExpected`, initialize the allocated page count in the constructor initializer list, make the GUID const, and use bounded spans/subspan/front rather than dynamically indexed raw arrays.
+- Clang-format and exact-head Windows CTest/Clang-Tidy remain pending. The physical-page implementation is still synthetic/Windows-unit-test coverage; no Xbox hardware behavior or title qualification is claimed.
+
 # OpenEra capability-porting progress
 
 Updated: 2026-12-19
