@@ -1208,7 +1208,7 @@ LocalSaveError LocalSaveStore::Update::DeleteBlob(std::string_view name)
 
 LocalSaveError LocalSaveStore::Update::Submit()
 {
-    if (!m_active || m_state == nullptr)
+    if (!m_active || m_state == nullptr || m_changes == nullptr)
     {
         return LocalSaveError::InvalidState;
     }
