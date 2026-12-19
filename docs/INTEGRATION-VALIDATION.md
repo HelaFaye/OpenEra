@@ -27,3 +27,9 @@ This document tracks validation of the combined OpenEra candidate. Testing indiv
 Do not merge PR #22 on mergeability alone. Record the exact updated PR head, workflow run URL, and each gate's terminal result here after CI completes. Any failure must be diagnosed and fixed on the candidate branch, then re-run against the new exact head.
 
 Passing these Windows checks establishes only the combined Windows build, static-analysis, documentation and unit-test gates. It does not establish FEX/Wine execution, D3D12/VKD3D-Proton compatibility, GameCore title compatibility, or Orange Pi/MI50 hardware qualification. Those remain separate downstream gates.
+
+## 2026-12-19 — Fork Actions enablement
+
+The fork-level GitHub Actions safeguard was blocking all workflows even though the repository's allowed-actions policy permitted them. Repository Actions have now been explicitly enabled through GitHub's Actions tab. The existing allowed-actions policy and workflow permission level were left unchanged.
+
+A fresh update to this pull request is required to emit a new `pull_request` synchronization event. The exact-head run and its individual gate results remain pending until GitHub reports them.
