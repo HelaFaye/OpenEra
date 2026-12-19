@@ -1,4 +1,7 @@
 #include <array>
+#include <atomic>
+#include <barrier>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -6,6 +9,7 @@
 #include <fstream>
 #include <span>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
@@ -117,6 +121,62 @@ TEST_CASE("The shader cache keeps translated and native shaders on disk", "[grap
     CHECK(cache.Remember(*hash, native)); // Once.
     REQUIRE(cache.Remembered().size() == 1);
     CHECK(cache.Remembered().front().filename() == ToHex(*hash) + ".dxbc");
+}
+
+TEST_CASE("The shader cache repairs zero-length entries instead of accepting them", "[graphics][shaders]")
+{
+    const TempFolder folder("ShaderCacheTornEntry");
+    const ShaderCache cache(folder.Path);
+    const auto hash = HashShader(Bytes("torn-entry"));
+    REQUIRE(hash);
+    const auto path = folder.Path / kTranslationFolder / (ToHex(*hash) + ".dxil");
+    std::filesystem::create_directories(path.parent_path());
+    std::ofstream(path, std::ios::binary | std::ios::trunc).close();
+
+    CHECK_FALSE(cache.Find(*hash));
+    const auto result = cache.FindOrCreate(*hash, [] { return std::optional(Bytes("rebuilt-dxil")); });
+    REQUIRE(result);
+    CHECK(*result == Bytes("rebuilt-dxil"));
+    CHECK(cache.Find(*hash) == Bytes("rebuilt-dxil"));
+}
+
+TEST_CASE("Concurrent misses translate one shader key only once", "[graphics][shaders]")
+{
+    const TempFolder folder("ShaderCacheSingleFlight");
+    const ShaderCache cache(folder.Path);
+    const auto hash = HashShader(Bytes("one-shader"));
+    REQUIRE(hash);
+
+    constexpr size_t kWorkers = 8;
+    std::barrier start(static_cast<std::ptrdiff_t>(kWorkers));
+    std::atomic<unsigned> conversions{0};
+    std::atomic<unsigned> successes{0};
+    std::vector<std::jthread> workers;
+    workers.reserve(kWorkers);
+    for (size_t index = 0; index < kWorkers; ++index)
+    {
+        workers.emplace_back([&]
+        {
+            start.arrive_and_wait();
+            const auto result = cache.FindOrCreate(*hash, [&]() -> std::optional<std::vector<std::byte>>
+            {
+                ++conversions;
+                std::this_thread::sleep_for(std::chrono::milliseconds(25));
+                return Bytes("dxil");
+            });
+            if (result == Bytes("dxil"))
+            {
+                ++successes;
+            }
+        });
+    }
+    for (auto& worker : workers)
+    {
+        worker.join();
+    }
+    CHECK(conversions == 1);
+    CHECK(successes == kWorkers);
+    CHECK(cache.Find(*hash) == Bytes("dxil"));
 }
 
 TEST_CASE("Pipelines resolve native shaders through the configured cache", "[graphics][shaders]")
