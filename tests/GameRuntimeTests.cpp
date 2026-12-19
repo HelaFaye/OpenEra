@@ -739,6 +739,7 @@ TEST_CASE("Mapped runtime interface slots reach OpenEra's implementations", "[gd
     } analytics{};
     SetGameRuntimeTitle({.TitleId = std::nullopt, .Device = DeviceType::XboxScarlettAnaconda});
     CHECK(method.operator()<Analytics*(void*, Analytics*)>(system, 3)(system, &analytics) == &analytics);
+    CHECK(method.operator()<Analytics*(void*, Analytics*)>(system, 3)(system, nullptr) == nullptr);
     CHECK(analytics.OsVersion.at(0) >= 10);
     CHECK(std::string(analytics.Family.data()) == "Windows.Xbox");
     CHECK(std::string(analytics.Form.data()) == "Xbox Series X");
