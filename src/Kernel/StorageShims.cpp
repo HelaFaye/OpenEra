@@ -278,10 +278,6 @@ std::string_view RequestFailure(uint64_t options) noexcept
     }
     const uint64_t covered = offset + static_cast<uint64_t>(bytes);
     const uint64_t count = covered / kPageBytes + (covered % kPageBytes != 0);
-    if (count > std::numeric_limits<size_t>::max())
-    {
-        throw std::bad_alloc();
-    }
     const auto* const list = std::bit_cast<const volatile uint64_t*>(request.Destination);
     std::vector<uint64_t> pages(static_cast<size_t>(count));
     for (size_t index = 0; index < pages.size(); ++index)
@@ -336,6 +332,7 @@ std::string_view RequestFailure(uint64_t options) noexcept
         }
         catch (...)
         {
+            // NOLINT(bugprone-empty-catch): recording a rejected option is best effort.
         }
         return kNotImplementedResult;
     }
