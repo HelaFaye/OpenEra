@@ -92,22 +92,29 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: |
-          $files = git ls-files 'src/*.h' 'src/*.cpp' 'tests/*.h' 'tests/*.cpp'
-          clang-format --dry-run --Werror $files
-
+          if ($env:GITHUB_EVENT_NAME -eq 'pull_request') {
+            $base = "origin/$env:GITHUB_BASE_REF"
+            $files = @(git diff --name-only "$base...HEAD" | Where-Object { $_ -match '^(src|tests)/.*\.(h|cpp)$' })
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } else {
+            $files = @(git ls-files 'src/*.h' 'src/*.cpp' 'tests/*.h' 'tests/*.cpp')
+          }
+          if ($files.Count -gt 0) {
+            clang-format --dry-run --Werror $files
+            exit $LASTEXITCODE
+          }
+          Write-Host 'No C++ source files changed.'
       - name: Export clang-formatted repair snapshot
         if: steps.format.outcome == 'failure'
         shell: pwsh
         run: |
-          $files = @(
-            'src/Kernel/LocalProfileStore.cpp',
-            'src/Kernel/LocalSaveStore.cpp',
-            'src/Kernel/StorageShims.cpp',
-            'src/Kernel/StorageTransfer.cpp',
-            'src/Kernel/StorageTransfer.h',
-            'tests/LocalProfileStoreTests.cpp',
-            'tests/StorageTransferTests.cpp'
-          )
+          if ($env:GITHUB_EVENT_NAME -eq 'pull_request') {
+            $base = "origin/$env:GITHUB_BASE_REF"
+            $files = @(git diff --name-only "$base...HEAD" | Where-Object { $_ -match '^(src|tests)/.*\.(h|cpp)$' })
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } else {
+            $files = @(git ls-files 'src/*.h' 'src/*.cpp' 'tests/*.h' 'tests/*.cpp')
+          }
           $formatted = 0
           foreach ($file in $files) {
             if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { continue }
@@ -122,7 +129,6 @@ jobs:
             Write-Error 'No formatter repair sources were available.'
             exit 1
           }
-
       - name: Upload clang-format repair snapshot
         if: steps.format.outcome == 'failure'
         uses: actions/upload-artifact@v4
