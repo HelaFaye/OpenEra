@@ -23,18 +23,14 @@ OpenEra is not to become a title-specific renderer fork. VIctory's game-specific
 
 ### 0. Integrate the existing local profile and save-store foundations
 
-**Status:** Implemented on draft PR #23. Exact-head workflow [#50529418565](https://github.com/HelaFaye/OpenEra/actions/runs/50529418565) passed all four jobs on head `8a975721f65eadd8d81deafacc61913e985c9f60`: MSVC + C++ Core Check/CTest, Clang-CL/CTest, clang-format/clang-tidy, and compatibility docs. The following docs-only status refresh has its own exact-head run.
+**Status:** Implemented on draft PR #23. Exact-head workflow [#50530344771](https://github.com/HelaFaye/OpenEra/actions/runs/50530344771) passed all four jobs on head `9fb0c1caa112cb5ed6200eb5183036acab2bcc22`: MSVC + C++ Core Check/CTest, Clang-CL/CTest, clang-format/clang-tidy, and compatibility docs. This commit only refreshes status/handoff documentation; its resulting head requires its own workflow.
 
-- Integrate the OpenEra-local profile catalog and transactional save-store changes on a review branch without rewriting the source PR history.
-- Keep CMake source/test registration additive and run both feature test suites together.
-- A cross-component regression covers per-profile save isolation and persistence.
+- OpenEra-local profile catalog and transactional save-store are integrated on the review branch without rewriting source PR history.
+- CMake source/test registration is additive; a cross-component regression covers per-profile save isolation and persistence.
 - The selected profile UUID is OpenEra-local, not an XUID or XUserHandle.
 - This backend does not provide Xbox sign-in, public XUser/XGameSave exports, provider/cloud synchronization, or long-path support.
 
-Source work:
-- [PR #8 — persistent OpenEra-local profiles](https://github.com/HelaFaye/OpenEra/pull/8), original head `9c88d52a11056ac27f95bb262d3d5a87432d23ef`.
-- [PR #4 — transactional local save-store backend](https://github.com/HelaFaye/OpenEra/pull/4), original head `1e96f5e11ca67b4e6504fe74de383ebcdde85016`.
-- [PR #23 — profile/save integration](https://github.com/HelaFaye/OpenEra/pull/23), validated source/docs baseline `8a975721f65eadd8d81deafacc61913e985c9f60`.
+Source work: [PR #8](https://github.com/HelaFaye/OpenEra/pull/8), [PR #4](https://github.com/HelaFaye/OpenEra/pull/4), and [PR #23](https://github.com/HelaFaye/OpenEra/pull/23).
 
 ### 1. XUser and XGameSave runtime adapters
 
@@ -53,14 +49,13 @@ Public references:
 
 ### 2. DirectStorage completion
 
-**Status:** Partial physical-page destination support is implemented on draft PR #24. Its branch has been reconciled to the latest PR #23 base and GitHub reports it mergeable. The exact-head workflow on pre-format-repair head `2fc85079975b3eacef73e60a876626f025b0c1e8` passed both Windows compiler/test jobs, compatibility docs, and clang-tidy; clang-format identified one remaining line-wrap in `tests/StorageTransferTests.cpp`.
+**Status:** Partial raw/zlib physical-page destination support is implemented on draft PR #24. The stack is cleanly reconciled to PR #23; GitHub reports PR #24 mergeable.
 
-- PR #24 adds raw and zlib-compressed writes to physical-page destinations through OpenEra's PhysicalMemory Reserve/Map/Release abstraction.
-- The page list is read when the submitted request executes; the request byte offset is relative to the first 64-KiB page.
-- Microsoft documents the request entries as 64-KiB page numbers. OpenEra internally represents each 64-KiB page using sixteen 4-KiB frame units; the multiple-of-16 check is an OpenEra PhysicalMemory invariant, not a separate documented Microsoft/XMem ABI encoding.
-- BCPack remains unsupported. Do not import VIctory's exceptional BCPack table data; review future algorithm and data provenance separately.
-- Tests cover cross-page writes, preserved surrounding bytes, malformed/unallocated page lists, insufficient page arrays, offsets, and queue-shim raw/zlib requests.
-- The previous formatter artifact [17325998287](https://github.com/HelaFaye/OpenEra/actions/runs/50529508302/artifacts/17325998287) showed the implementation files and `StorageShimTests.cpp` already formatted. Only the misaligned-page expectation in `StorageTransferTests.cpp` required a continuation line.
+- PR #24 writes raw and zlib output to physical-page destinations through OpenEra's PhysicalMemory Reserve/Map/Release abstraction.
+- The destination page list is read when the submitted request executes; the byte offset is relative to its first 64-KiB page.
+- Microsoft documents the request page-array entries as 64-KiB page numbers. OpenEra internally represents each 64-KiB page using sixteen 4-KiB frame units; the multiple-of-16 check is an OpenEra allocator invariant, not a separately documented Microsoft/XMem ABI encoding.
+- BCPack remains unsupported. Do not import VIctory's exceptional BCPack tables; review algorithm code and data provenance separately.
+- Tests cover cross-page writes, preserved surrounding bytes, invalid/unallocated page lists, insufficient page arrays, offsets, and registered queue-shim raw/zlib requests.
 
 Public references:
 - Microsoft Learn, [DSTORAGE_REQUEST](https://learn.microsoft.com/en-us/gaming/gdk/docs/reference/system/dstorage/structs/dstorage_request?view=gdk-2604).
@@ -68,7 +63,7 @@ Public references:
 - Microsoft Learn, [DSTORAGE_REQUEST_OPTIONS](https://learn.microsoft.com/en-us/gaming/gdk/docs/reference/system/dstorage/structs/dstorage_request_options?view=gdk-2604).
 - OpenEra `src/Kernel/PhysicalMemory.h/.cpp` and `src/Kernel/MemoryShims.cpp` define the local page/frame representation and allocate/map/free paths.
 
-Exact pre-repair workflow [#50529508302](https://github.com/HelaFaye/OpenEra/actions/runs/50529508302): MSVC + C++ Core Check/CTest passed; Clang-CL/CTest passed; compatibility docs passed; clang-tidy passed; clang-format failed on the one line described above. The correction is formatting-only; the follow-up exact-head run must pass all four gates.
+Exact pre-format-repair workflow [#50530382576](https://github.com/HelaFaye/OpenEra/actions/runs/50530382576) on head `3e55006b8053b1b6f96d8bdc2424f8bc2385dd9c`: MSVC + C++ Core Check/CTest passed; Clang-CL/CTest passed; compatibility docs passed; clang-tidy passed; clang-format failed. Inspection of artifact [17326209784](https://github.com/HelaFaye/OpenEra/actions/runs/50530382576/artifacts/17326209784) identified three formatting differences in `tests/StorageTransferTests.cpp` (misaligned-page check wrapping, unknown-page initializer wrapping, and unknown-page check wrapping). The exact artifact output is applied in the follow-up branch commit; require all four gates on the new head.
 
 ### 3. XMA2 audio
 

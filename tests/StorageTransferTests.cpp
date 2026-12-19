@@ -69,14 +69,12 @@ TEST_CASE("DirectStorage physical-page destinations reject invalid page lists an
     CHECK(WritePhysicalPageDestination(physical, zeroPage, 0, {}) == 0);
 
     const std::array<uint64_t, 1> misalignedPage = {1};
-    CHECK(WritePhysicalPageDestination(physical, misalignedPage, 0, data) ==
-          std::bit_cast<int32_t>(0x8007'0057U));
+    CHECK(WritePhysicalPageDestination(physical, misalignedPage, 0, data) == std::bit_cast<int32_t>(0x8007'0057U));
 
     if (PhysicalMemory::Supported())
     {
-        const std::array<uint64_t, 1> unknownPage = {
-            std::numeric_limits<uint64_t>::max() & ~(PhysicalMemory::kFramesPerPage - 1)};
-        CHECK(WritePhysicalPageDestination(physical, unknownPage, 0, data) ==
-              std::bit_cast<int32_t>(0x8007'0057U));
+        const std::array<uint64_t, 1> unknownPage = {std::numeric_limits<uint64_t>::max() &
+                                                     ~(PhysicalMemory::kFramesPerPage - 1)};
+        CHECK(WritePhysicalPageDestination(physical, unknownPage, 0, data) == std::bit_cast<int32_t>(0x8007'0057U));
     }
 }
