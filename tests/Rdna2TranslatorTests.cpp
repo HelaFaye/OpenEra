@@ -130,11 +130,12 @@ TEST_CASE("DS_WRAP_RTN_B32 atomically wraps a ring-buffer index and returns the 
            "[graphics][shaders][rdna2]")
 {
     Program program;
-    program.Ds("ds_wrap_rtn_b32", 4, V(1), V(2), V(3), 16);
+    // DS address/data/destination fields are 8-bit VGPR indices, not VOP source codes.
+    program.Ds("ds_wrap_rtn_b32", 4, 1, 2, 3, 16);
     const auto hlsl = Translate(Ended(program), ShaderStage::Compute);
     CHECK(hlsl.Source.find("InterlockedCompareExchange") != std::string::npos);
     CHECK(hlsl.Source.find("seen >= v2 ? seen - v2 : seen + v3") != std::string::npos);
-    CHECK(hlsl.Source.find("v4 = o;") != std::string::npos);
+    CHECK(hlsl.Source.find("v4 = (act) ? (o) : v4;") != std::string::npos);
 }
 
 TEST_CASE("Vertex and pixel interfaces translate", "[graphics][shaders][rdna2]")
