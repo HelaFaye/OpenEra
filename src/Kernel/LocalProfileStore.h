@@ -35,7 +35,7 @@ struct LocalProfile
 class LocalProfileStore
 {
 public:
-    inline static constexpr size_t kMaximumDisplayNameBytes = 128;
+    static constexpr size_t kMaximumDisplayNameBytes = 128;
 
     explicit LocalProfileStore(std::filesystem::path root);
 
