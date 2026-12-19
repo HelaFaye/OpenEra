@@ -1953,10 +1953,7 @@ void Translator::EmitDs(const Decoded& decoded)
                          "InterlockedCompareExchange({}, seen, uint({}(int(seen), int({}))), prior); "
                          "if (prior == seen) {{ break; }} seen = prior; }} o = seen; }}",
                          at(offset), at(offset), pick, Vgpr(data0)));
-        if (name.find("_rtn") != std::string_view::npos)
-        {
-            WriteVector(vdst, "o");
-        }
+        WriteVector(vdst, "o");
         Line("}");
     }
     else if (name == "ds_wrap_rtn_b32")
@@ -1991,24 +1988,16 @@ void Translator::EmitDs(const Decoded& decoded)
         // negation performs the operation atomically and returns the old word.
         Line(std::format("{{ uint o = 0u; if (act) {{ InterlockedAdd({}, 0u - {}, o); }}", at(offset),
                          Vgpr(data0)));
-        if (name == "ds_sub_rtn_u32")
-        {
-            WriteVector(vdst, "o");
-        }
+        WriteVector(vdst, "o");
         Line("}");
     }
     else if (name == "ds_rsub_u32" || name == "ds_rsub_rtn_u32" ||
              name == "ds_inc_u32" || name == "ds_inc_rtn_u32" ||
              name == "ds_dec_u32" || name == "ds_dec_rtn_u32")
     {
-        const bool returns = name.find("_rtn_") != std::string_view::npos;
         const std::string data = Vgpr(data0);
         std::string next;
-        if (name.starts_with("ds_sub"))
-        {
-            next = std::format("seen - {}", data);
-        }
-        else if (name.starts_with("ds_rsub"))
+        if (name.starts_with("ds_rsub"))
         {
             next = std::format("{} - seen", data);
         }
@@ -2020,16 +2009,11 @@ void Translator::EmitDs(const Decoded& decoded)
         {
             next = std::format("(seen == 0u || seen > {} ? {} : seen - 1u)", data, data);
         }
-        const std::string result = returns ? "uint o = 0u; " : "";
-        const std::string capture = returns ? "o = seen; " : "";
         Line(std::format(
-            "{{ {}if (act) {{ uint seen = {}; [loop] for (;;) {{ uint next = {}; uint prior; "
-            "InterlockedCompareExchange({}, seen, next, prior); if (prior == seen) {{ break; }} seen = prior; }} {} }}",
-            result, at(offset), next, at(offset), capture));
-        if (returns)
-        {
-            WriteVector(vdst, "o");
-        }
+            "{{ uint o = 0u; if (act) {{ uint seen = {}; [loop] for (;;) {{ uint next = {}; uint prior; "
+            "InterlockedCompareExchange({}, seen, next, prior); if (prior == seen) {{ break; }} seen = prior; }} o = seen; }}",
+            at(offset), next, at(offset)));
+        WriteVector(vdst, "o");
         Line("}");
     }
     else if (name == "ds_mskor_b32" || name == "ds_mskor_rtn_b32")
@@ -2040,30 +2024,23 @@ void Translator::EmitDs(const Decoded& decoded)
                          "InterlockedCompareExchange({}, seen, (seen & ~{}) | {}, prior); "
                          "if (prior == seen) {{ break; }} seen = prior; }} o = seen; }}",
                          at(offset), at(offset), Vgpr(data0), Vgpr(data1)));
-        if (name == "ds_mskor_rtn_b32")
-        {
-            WriteVector(vdst, "o");
-        }
+        WriteVector(vdst, "o");
         Line("}");
     }
     else if (name == "ds_cmpst_b32" || name == "ds_cmpst_rtn_b32")
     {
-        const bool returns = name == "ds_cmpst_rtn_b32";
         Line(std::format("{{ uint o = 0u; if (act) {{ InterlockedCompareExchange({}, {}, {}, o); }}", at(offset),
                          Vgpr(data0), Vgpr(data1)));
-        if (returns)
-        {
-            WriteVector(vdst, "o");
-        }
+        WriteVector(vdst, "o");
         Line("}");
     }
     else
     {
         std::string key(name.substr(3));
-        const bool returns = key.find("_rtn") != std::string::npos;
-        if (returns)
+        const auto rtn = key.find("_rtn");
+        if (rtn != std::string::npos)
         {
-            key.erase(key.find("_rtn"), 4);
+            key.erase(rtn, 4);
         }
         const auto atomic = kAtomics.find(key);
         if (atomic == kAtomics.end())
@@ -2072,10 +2049,7 @@ void Translator::EmitDs(const Decoded& decoded)
             return;
         }
         Line(std::format("{{ uint o = 0u; if (act) {{ {}({}, {}, o); }}", atomic->second, at(offset), Vgpr(data0)));
-        if (returns)
-        {
-            WriteVector(vdst, "o");
-        }
+        WriteVector(vdst, "o");
         Line("}");
     }
 }

@@ -294,10 +294,10 @@ TEST_CASE("DS masked OR atomics translate both return modes", "[graphics][shader
     CHECK(hlsl.Source.find("(seen & ~v2) | v3") != std::string::npos);
     CHECK(hlsl.Source.find("(seen & ~v6) | v7") != std::string::npos);
     CHECK(hlsl.Source.find("v5 = (act) ? (o) : v5;") != std::string::npos);
-    CHECK(hlsl.Source.find("v4 = (act) ? (o) : v4;") == std::string::npos);
+    CHECK(hlsl.Source.find("v4 = (act) ? (o) : v4;") != std::string::npos);
 }
 
-TEST_CASE("DS compare-store translation honors return encoding", "[graphics][shaders][rdna2]")
+TEST_CASE("DS compare-store returns prior value for both base and RTN encodings", "[graphics][shaders][rdna2]")
 {
     Program program;
     program.Ds("ds_cmpst_b32", 6, 1, 2, 3, 4)
@@ -305,7 +305,7 @@ TEST_CASE("DS compare-store translation honors return encoding", "[graphics][sha
     const auto hlsl = Translate(Ended(program), ShaderStage::Compute, {8, 1, 1});
 
     CHECK(hlsl.Source.find("InterlockedCompareExchange") != std::string::npos);
-    CHECK(hlsl.Source.find("v6 = (act) ? (o) : v6;") == std::string::npos);
+    CHECK(hlsl.Source.find("v6 = (act) ? (o) : v6;") != std::string::npos);
     CHECK(hlsl.Source.find("v7 = (act) ? (o) : v7;") != std::string::npos);
 }
 
@@ -350,7 +350,7 @@ TEST_CASE("Narrow LDS reads extend and mask byte and halfword results", "[graphi
     CHECK(hlsl.Source.find("v8 & 0xFFFFu") != std::string::npos);
 }
 
-TEST_CASE("DS unsigned subtraction uses native atomic add and returns the prior value only for rtn",
+TEST_CASE("DS unsigned subtraction uses native atomic add and returns prior value for base and RTN",
            "[graphics][shaders][rdna2]")
 {
     Program program;
@@ -362,7 +362,34 @@ TEST_CASE("DS unsigned subtraction uses native atomic add and returns the prior 
     CHECK(hlsl.Source.find("0u - v2") != std::string::npos);
     CHECK(hlsl.Source.find("0u - v5") != std::string::npos);
     CHECK(hlsl.Source.find("v4 = (act) ? (o) : v4;") != std::string::npos);
-    CHECK(hlsl.Source.find("v3 = (act) ? (o) : v3;") == std::string::npos);
+    CHECK(hlsl.Source.find("v3 = (act) ? (o) : v3;") != std::string::npos);
+}
+
+TEST_CASE("Legacy LDS reverse-subtract increment and decrement return old values",
+           "[graphics][shaders][rdna2]")
+{
+    Program program;
+    program.Ds("ds_rsub_u32", 3, 1, 2, 0, 4)
+        .Ds("ds_inc_u32", 4, 1, 5, 0, 8)
+        .Ds("ds_dec_u32", 5, 1, 6, 0, 12)
+        .Ds("ds_rsub_rtn_u32", 7, 1, 8, 0, 16)
+        .Ds("ds_inc_rtn_u32", 9, 1, 10, 0, 20)
+        .Ds("ds_dec_rtn_u32", 11, 1, 12, 0, 24);
+    const auto hlsl = Translate(Ended(program), ShaderStage::Compute, {8, 1, 1});
+
+    CHECK(hlsl.Source.find("(v2 - seen)") != std::string::npos);
+    CHECK(hlsl.Source.find("(seen >= v5 ? 0u : seen + 1u)") != std::string::npos);
+    CHECK(hlsl.Source.find("seen == 0u || seen > v6 ? v6 : seen - 1u") != std::string::npos);
+    CHECK(hlsl.Source.find("InterlockedCompareExchange") != std::string::npos);
+    CHECK(hlsl.Source.find("v3 = (act) ? (o) : v3;") != std::string::npos);
+    CHECK(hlsl.Source.find("v4 = (act) ? (o) : v4;") != std::string::npos);
+    CHECK(hlsl.Source.find("v5 = (act) ? (o) : v5;") != std::string::npos);
+    CHECK(hlsl.Source.find("(v8 - seen)") != std::string::npos);
+    CHECK(hlsl.Source.find("(seen >= v10 ? 0u : seen + 1u)") != std::string::npos);
+    CHECK(hlsl.Source.find("seen == 0u || seen > v12 ? v12 : seen - 1u") != std::string::npos);
+    CHECK(hlsl.Source.find("v7 = (act) ? (o) : v7;") != std::string::npos);
+    CHECK(hlsl.Source.find("v9 = (act) ? (o) : v9;") != std::string::npos);
+    CHECK(hlsl.Source.find("v11 = (act) ? (o) : v11;") != std::string::npos);
 }
 
 TEST_CASE("Vertex and pixel interfaces translate", "[graphics][shaders][rdna2]")
