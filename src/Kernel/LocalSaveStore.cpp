@@ -1191,7 +1191,7 @@ LocalSaveError LocalSaveStore::Update::WriteBlob(std::string_view name, std::spa
 
 LocalSaveError LocalSaveStore::Update::DeleteBlob(std::string_view name)
 {
-    if (!m_active || m_state == nullptr)
+    if (!m_active || m_state == nullptr || m_changes == nullptr)
     {
         return LocalSaveError::InvalidState;
     }
@@ -1199,7 +1199,7 @@ LocalSaveError LocalSaveStore::Update::DeleteBlob(std::string_view name)
     {
         return LocalSaveError::InvalidName;
     }
-    if (!m_changes.emplace(std::string(name), std::nullopt).second)
+    if (!m_changes->emplace(std::string(name), std::nullopt).second)
     {
         return LocalSaveError::DuplicateBlob;
     }
