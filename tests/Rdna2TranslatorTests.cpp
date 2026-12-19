@@ -131,7 +131,10 @@ TEST_CASE("Legacy LDS reverse-subtract increment and decrement return old values
     Program program;
     program.Ds("ds_rsub_u32", 3, V(1), V(2), 0, 4)
         .Ds("ds_inc_u32", 4, V(1), V(5), 0, 8)
-        .Ds("ds_dec_u32", 5, V(1), V(6), 0, 12);
+        .Ds("ds_dec_u32", 5, V(1), V(6), 0, 12)
+        .Ds("ds_rsub_rtn_u32", 7, V(1), V(8), 0, 16)
+        .Ds("ds_inc_rtn_u32", 9, V(1), V(10), 0, 20)
+        .Ds("ds_dec_rtn_u32", 11, V(1), V(12), 0, 24);
     const auto hlsl = Translate(Ended(program), ShaderStage::Compute, {8, 1, 1});
 
     CHECK(hlsl.Source.find("(v2 - seen)") != std::string::npos);
@@ -141,6 +144,12 @@ TEST_CASE("Legacy LDS reverse-subtract increment and decrement return old values
     CHECK(hlsl.Source.find("v3 = (act) ? (o) : v3;") != std::string::npos);
     CHECK(hlsl.Source.find("v4 = (act) ? (o) : v4;") != std::string::npos);
     CHECK(hlsl.Source.find("v5 = (act) ? (o) : v5;") != std::string::npos);
+    CHECK(hlsl.Source.find("(v8 - seen)") != std::string::npos);
+    CHECK(hlsl.Source.find("(seen >= v10 ? 0u : seen + 1u)") != std::string::npos);
+    CHECK(hlsl.Source.find("((seen == 0u || seen > v12) ? v12 : seen - 1u)") != std::string::npos);
+    CHECK(hlsl.Source.find("v7 = (act) ? (o) : v7;") != std::string::npos);
+    CHECK(hlsl.Source.find("v9 = (act) ? (o) : v9;") != std::string::npos);
+    CHECK(hlsl.Source.find("v11 = (act) ? (o) : v11;") != std::string::npos);
 }
 
 TEST_CASE("Vertex and pixel interfaces translate", "[graphics][shaders][rdna2]")
