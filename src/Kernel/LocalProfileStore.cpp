@@ -44,7 +44,7 @@ std::atomic<uint64_t>& TemporaryCounter() noexcept
     return counter;
 }
 
-bool IsHex(char value) noexcept
+constexpr bool IsHex(char value) noexcept
 {
     constexpr std::string_view kHex = "0123456789abcdef";
     return kHex.find(value) != std::string_view::npos;
