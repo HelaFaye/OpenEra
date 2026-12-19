@@ -4,14 +4,17 @@
 #include <array>
 #include <atomic>
 #include <bit>
+#include <cstring>
 #include <format>
 #include <limits>
 #include <mutex>
 #include <new>
 #include <stdexcept>
+#include <span>
 #include <string>
 #include <system_error>
 #include <utility>
+#include <vector>
 
 #include <Windows.h>
 #include <bcrypt.h>
