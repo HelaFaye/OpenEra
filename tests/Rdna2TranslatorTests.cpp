@@ -126,6 +126,18 @@ TEST_CASE("Compute shaders share LDS and wait at barriers", "[graphics][shaders]
     CHECK(hlsl.Source.find("GroupMemoryBarrierWithGroupSync") != std::string::npos);
 }
 
+TEST_CASE("DS_ADD_RTN_F32 atomically adds an LDS float and returns the old bits",
+           "[graphics][shaders][rdna2]")
+{
+    Program program;
+    // DS address/data/destination fields are 8-bit VGPR indices, not VOP source codes.
+    program.Ds("ds_add_rtn_f32", 4, 1, 2, 0, 12);
+    const auto hlsl = Translate(Ended(program), ShaderStage::Compute);
+    CHECK(hlsl.Source.find("asfloat(seen) + asfloat(v2)") != std::string::npos);
+    CHECK(hlsl.Source.find("InterlockedCompareExchange") != std::string::npos);
+    CHECK(hlsl.Source.find("v4 = (act) ? (o) : v4;") != std::string::npos);
+}
+
 TEST_CASE("DS_WRAP_RTN_B32 atomically wraps a ring-buffer index and returns the old value",
            "[graphics][shaders][rdna2]")
 {
