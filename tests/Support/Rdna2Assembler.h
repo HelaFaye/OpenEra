@@ -129,6 +129,12 @@ public:
     Program& Ds(std::string_view name, uint32_t vdst, uint32_t address, uint32_t data0, uint32_t data1,
                 uint32_t offset0 = 0, uint32_t offset1 = 0)
     {
+        // DS fields are raw 8-bit VGPR indices, not VOP source codes (V(index)).
+        // Offsets occupy two separate 8-bit fields in the first dword.
+        if (vdst > 0xFF || address > 0xFF || data0 > 0xFF || data1 > 0xFF || offset0 > 0xFF || offset1 > 0xFF)
+        {
+            throw std::invalid_argument("RDNA2 DS operands must fit their raw 8-bit fields");
+        }
         return Raw({0xD800'0000U | (Op(Rdna2Encoding::Ds, name) << 18) | (offset1 << 8) | offset0,
                     address | (data0 << 8) | (data1 << 16) | (vdst << 24)});
     }
