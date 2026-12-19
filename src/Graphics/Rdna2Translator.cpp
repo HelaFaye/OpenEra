@@ -1885,6 +1885,41 @@ void Translator::EmitDs(const Decoded& decoded)
         }
         Line("}");
     }
+    else if (name == "ds_sub_u32" || name == "ds_sub_rtn_u32" || name == "ds_rsub_u32" ||
+             name == "ds_rsub_rtn_u32" || name == "ds_inc_u32" || name == "ds_inc_rtn_u32" ||
+             name == "ds_dec_u32" || name == "ds_dec_rtn_u32")
+    {
+        const bool returns = name.find("_rtn_") != std::string_view::npos;
+        const std::string data = Vgpr(data0);
+        std::string next;
+        if (name.starts_with("ds_sub"))
+        {
+            next = std::format("seen - {}", data);
+        }
+        else if (name.starts_with("ds_rsub"))
+        {
+            next = std::format("{} - seen", data);
+        }
+        else if (name.starts_with("ds_inc"))
+        {
+            next = std::format("(seen >= {} ? 0u : seen + 1u)", data);
+        }
+        else
+        {
+            next = std::format("(seen == 0u || seen > {} ? {} : seen - 1u)", data, data);
+        }
+        const std::string result = returns ? "uint o = 0u; " : "";
+        const std::string capture = returns ? "o = seen; " : "";
+        Line(std::format(
+            "{{ {}if (act) {{ uint seen = {}; [loop] for (;;) {{ uint next = {}; uint prior; "
+            "InterlockedCompareExchange({}, seen, next, prior); if (prior == seen) {{ break; }} seen = prior; }} {} }}",
+            result, at(offset), next, at(offset), capture));
+        if (returns)
+        {
+            WriteVector(vdst, "o");
+        }
+        Line("}");
+    }
     else if (name == "ds_cmpst_rtn_b32")
     {
         Line(std::format("{{ uint o = 0u; if (act) {{ InterlockedCompareExchange({}, {}, {}, o); }}", at(offset),
