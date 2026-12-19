@@ -481,7 +481,8 @@ LocalSaveError ReadProviderIdentity(const std::filesystem::path& directory, std:
     return LocalSaveError::Success;
 }
 
-// The provider SCID is validated by LocalSaveStore construction to <=128 UTF-8 bytes.
+// The provider SCID is validated by LocalSaveStore construction to <=128 UTF-8
+// bytes.
 [[gsl::suppress("type.1")]] LocalSaveError EnsureProviderDirectory(const LocalSaveStore::State& state)
 {
     std::error_code error;

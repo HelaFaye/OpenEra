@@ -1,4 +1,5 @@
-// Hand-assembled RDNA2 code, one program per encoding family, translated to HLSL and compiled with DXC.
+// Hand-assembled RDNA2 code, one program per encoding family, translated to
+// HLSL and compiled with DXC.
 #include <array>
 #include <cstdint>
 #include <span>
@@ -16,7 +17,8 @@ using namespace OpenEra::Tests::Rdna2;
 
 namespace
 {
-// Translates `code`, which must have a translation for every instruction, and compiles it if DXC is here.
+// Translates `code`, which must have a translation for every instruction, and
+// compiles it if DXC is here.
 HlslShader Translate(std::span<const uint32_t> code, ShaderStage stage, std::array<uint32_t, 3> group = {64, 1, 1})
 {
     const auto hlsl = TranslateRdna2(code, {.Stage = stage, .ThreadGroup = group, .UserSgprs = 0});
@@ -129,7 +131,8 @@ TEST_CASE("Compute shaders share LDS and wait at barriers", "[graphics][shaders]
 TEST_CASE("DS_ADD_RTN_F32 atomically adds an LDS float and returns the old bits", "[graphics][shaders][rdna2]")
 {
     Program program;
-    // DS address/data/destination fields are 8-bit VGPR indices, not VOP source codes.
+    // DS address/data/destination fields are 8-bit VGPR indices, not VOP source
+    // codes.
     program.Ds("ds_add_rtn_f32", 4, 1, 2, 0, 12);
     const auto hlsl = Translate(Ended(program), ShaderStage::Compute);
     CHECK(hlsl.Source.find("asfloat(seen) + asfloat(v2)") != std::string::npos);
@@ -137,11 +140,13 @@ TEST_CASE("DS_ADD_RTN_F32 atomically adds an LDS float and returns the old bits"
     CHECK(hlsl.Source.find("v4 = (act) ? (o) : v4;") != std::string::npos);
 }
 
-TEST_CASE("DS_WRAP_RTN_B32 atomically wraps a ring-buffer index and returns the old value",
+TEST_CASE("DS_WRAP_RTN_B32 atomically wraps a ring-buffer index and returns "
+          "the old value",
           "[graphics][shaders][rdna2]")
 {
     Program program;
-    // DS address/data/destination fields are 8-bit VGPR indices, not VOP source codes.
+    // DS address/data/destination fields are 8-bit VGPR indices, not VOP source
+    // codes.
     program.Ds("ds_wrap_rtn_b32", 4, 1, 2, 3, 16);
     const auto hlsl = Translate(Ended(program), ShaderStage::Compute);
     CHECK(hlsl.Source.find("InterlockedCompareExchange") != std::string::npos);
@@ -154,10 +159,10 @@ TEST_CASE("DS_PERMUTE_B32 scatters active sources within a 32-lane wave", "[grap
     Program program;
     program.Ds("ds_permute_b32", 4, 1, 2, 0, 4);
     const auto hlsl = Translate(Ended(program), ShaderStage::Compute);
-    CHECK(hlsl.Source.find("[unroll] for (uint sourceIndex = 0u; sourceIndex < 32u; ++sourceIndex)") !=
-          std::string::npos);
-    CHECK(hlsl.Source.find("sourceLane < 32u ? ReadLane(exec_lo, sourceLane) : ReadLane(exec_hi, sourceLane)") !=
-          std::string::npos);
+    CHECK(hlsl.Source.find("[unroll] for (uint sourceIndex = 0u; sourceIndex < "
+                           "32u; ++sourceIndex)") != std::string::npos);
+    CHECK(hlsl.Source.find("sourceLane < 32u ? ReadLane(exec_lo, sourceLane) : "
+                           "ReadLane(exec_hi, sourceLane)") != std::string::npos);
     CHECK(hlsl.Source.find("targetLane == (g_lane & 31u)") != std::string::npos);
     CHECK(hlsl.Source.find("v4 = (act) ? (permuteResult) : v4;") != std::string::npos);
 }
@@ -369,7 +374,8 @@ TEST_CASE("DS unsigned subtraction writes VDST only for the RTN encoding", "[gra
     CHECK(hlsl.Source.find("v3 = (act) ? (o) : v3;") == std::string::npos);
 }
 
-TEST_CASE("Legacy LDS reverse-subtract increment and decrement return old values only for RTN opcodes",
+TEST_CASE("Legacy LDS reverse-subtract increment and decrement return old "
+          "values only for RTN opcodes",
           "[graphics][shaders][rdna2]")
 {
     Program program;
@@ -386,7 +392,8 @@ TEST_CASE("Legacy LDS reverse-subtract increment and decrement return old values
     CHECK(hlsl.Source.find("seen == 0u || seen > v6 ? v6 : seen - 1u") != std::string::npos);
     CHECK(hlsl.Source.find("InterlockedCompareExchange") != std::string::npos);
 
-    // GFX10 base encodings have no destination operand; only *_rtn_* publish the old value.
+    // GFX10 base encodings have no destination operand; only *_rtn_* publish the
+    // old value.
     CHECK(hlsl.Source.find("v3 = (act) ? (o) : v3;") == std::string::npos);
     CHECK(hlsl.Source.find("v4 = (act) ? (o) : v4;") == std::string::npos);
     CHECK(hlsl.Source.find("v5 = (act) ? (o) : v5;") == std::string::npos);
