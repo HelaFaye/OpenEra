@@ -210,19 +210,19 @@ TEST_CASE("LDS D16 subword accesses preserve the untouched VGPR half", "[graphic
     CHECK(hlsl.Source.find("(v2 >> 16u)") != std::string::npos);
 }
 
-TEST_CASE("Unsigned LDS subtract, reverse-subtract, increment and decrement atomics are ordered",
+TEST_CASE("Unsigned LDS counter atomics write VDST only for RTN opcodes",
           "[graphics][shaders][rdna2]")
 {
     Program program;
     program.Ds("ds_nop", 0, 0, 0, 0, 0)
         .Ds("ds_sub_rtn_u32", 3, 1, 2, 0, 0)
-        .Ds("ds_sub_u32", 0, 1, 2, 0, 4)
+        .Ds("ds_sub_u32", 13, 1, 2, 0, 4)
         .Ds("ds_rsub_rtn_u32", 4, 1, 2, 0, 8)
-        .Ds("ds_rsub_u32", 0, 1, 2, 0, 12)
+        .Ds("ds_rsub_u32", 14, 1, 2, 0, 12)
         .Ds("ds_inc_rtn_u32", 5, 1, 2, 0, 16)
-        .Ds("ds_inc_u32", 0, 1, 2, 0, 20)
+        .Ds("ds_inc_u32", 15, 1, 2, 0, 20)
         .Ds("ds_dec_rtn_u32", 6, 1, 2, 0, 24)
-        .Ds("ds_dec_u32", 0, 1, 2, 0, 28);
+        .Ds("ds_dec_u32", 16, 1, 2, 0, 28);
     const auto hlsl = Translate(Ended(program), ShaderStage::Compute);
     CHECK(hlsl.Source.find("InterlockedAdd") != std::string::npos);
     CHECK(hlsl.Source.find("0u - v2") != std::string::npos);
@@ -233,6 +233,10 @@ TEST_CASE("Unsigned LDS subtract, reverse-subtract, increment and decrement atom
     CHECK(hlsl.Source.find("v4 = (act) ? (o) : v4;") != std::string::npos);
     CHECK(hlsl.Source.find("v5 = (act) ? (o) : v5;") != std::string::npos);
     CHECK(hlsl.Source.find("v6 = (act) ? (o) : v6;") != std::string::npos);
+    CHECK(hlsl.Source.find("v13 = (act) ? (o) : v13;") == std::string::npos);
+    CHECK(hlsl.Source.find("v14 = (act) ? (o) : v14;") == std::string::npos);
+    CHECK(hlsl.Source.find("v15 = (act) ? (o) : v15;") == std::string::npos);
+    CHECK(hlsl.Source.find("v16 = (act) ? (o) : v16;") == std::string::npos);
     CHECK(hlsl.Source.find("InterlockedCompareExchange") != std::string::npos);
 }
 
@@ -274,28 +278,39 @@ TEST_CASE("DS assembler rejects VOP-encoded register operands", "[graphics][shad
     CHECK_THROWS_AS(invalidOffset.Ds("ds_write_b32", 0, 1, 2, 0, 0x100), std::invalid_argument);
 }
 
-TEST_CASE("DS masked OR atomics translate both return modes", "[graphics][shaders][rdna2]")
+TEST_CASE("DS masked OR writes VDST only for the RTN encoding", "[graphics][shaders][rdna2]")
 {
     Program program;
     // DS address/data fields are raw 8-bit VGPR indices, unlike VOP source codes.
-    program.Ds("ds_mskor_b32", 4, 1, 2, 3, 4).Ds("ds_mskor_rtn_b32", 5, 1, 6, 7, 8);
+    program.Ds("ds_mskor_b32", 16, 1, 2, 3, 4).Ds("ds_mskor_rtn_b32", 5, 1, 6, 7, 8);
     const auto hlsl = Translate(Ended(program), ShaderStage::Compute, {8, 1, 1});
 
     CHECK(hlsl.Source.find("InterlockedCompareExchange") != std::string::npos);
     CHECK(hlsl.Source.find("(seen & ~v2) | v3") != std::string::npos);
     CHECK(hlsl.Source.find("(seen & ~v6) | v7") != std::string::npos);
     CHECK(hlsl.Source.find("v5 = (act) ? (o) : v5;") != std::string::npos);
-    CHECK(hlsl.Source.find("v4 = (act) ? (o) : v4;") != std::string::npos);
+    CHECK(hlsl.Source.find("v16 = (act) ? (o) : v16;") == std::string::npos);
 }
 
-TEST_CASE("DS compare-store returns prior value for both base and RTN encodings", "[graphics][shaders][rdna2]")
+TEST_CASE("Generic LDS atomics write VDST only for RTN opcodes", "[graphics][shaders][rdna2]")
 {
     Program program;
-    program.Ds("ds_cmpst_b32", 6, 1, 2, 3, 4).Ds("ds_cmpst_rtn_b32", 7, 1, 4, 5, 8);
+    program.Ds("ds_add_u32", 20, 1, 2, 0, 4)
+        .Ds("ds_add_rtn_u32", 21, 1, 3, 0, 8);
+    const auto hlsl = Translate(Ended(program), ShaderStage::Compute, {8, 1, 1});
+
+    CHECK(hlsl.Source.find("v20 = (act) ? (o) : v20;") == std::string::npos);
+    CHECK(hlsl.Source.find("v21 = (act) ? (o) : v21;") != std::string::npos);
+}
+
+TEST_CASE("DS compare-store writes VDST only for the RTN encoding", "[graphics][shaders][rdna2]")
+{
+    Program program;
+    program.Ds("ds_cmpst_b32", 16, 1, 2, 3, 4).Ds("ds_cmpst_rtn_b32", 7, 1, 4, 5, 8);
     const auto hlsl = Translate(Ended(program), ShaderStage::Compute, {8, 1, 1});
 
     CHECK(hlsl.Source.find("InterlockedCompareExchange") != std::string::npos);
-    CHECK(hlsl.Source.find("v6 = (act) ? (o) : v6;") != std::string::npos);
+    CHECK(hlsl.Source.find("v16 = (act) ? (o) : v16;") == std::string::npos);
     CHECK(hlsl.Source.find("v7 = (act) ? (o) : v7;") != std::string::npos);
     CHECK(hlsl.Source.find(", v4, v5, o)") != std::string::npos);
     CHECK(hlsl.Source.find(", v2, v3, o)") != std::string::npos);
@@ -343,7 +358,7 @@ TEST_CASE("Narrow LDS reads extend and mask byte and halfword results", "[graphi
     CHECK(hlsl.Source.find("g_lds[((v2 +") != std::string::npos);
 }
 
-TEST_CASE("DS unsigned subtraction uses native atomic add and returns prior value for base and RTN",
+TEST_CASE("DS unsigned subtraction writes VDST only for the RTN encoding",
           "[graphics][shaders][rdna2]")
 {
     Program program;
@@ -354,7 +369,7 @@ TEST_CASE("DS unsigned subtraction uses native atomic add and returns prior valu
     CHECK(hlsl.Source.find("0u - v2") != std::string::npos);
     CHECK(hlsl.Source.find("0u - v5") != std::string::npos);
     CHECK(hlsl.Source.find("v4 = (act) ? (o) : v4;") != std::string::npos);
-    CHECK(hlsl.Source.find("v3 = (act) ? (o) : v3;") != std::string::npos);
+    CHECK(hlsl.Source.find("v3 = (act) ? (o) : v3;") == std::string::npos);
 }
 
 TEST_CASE("Legacy LDS reverse-subtract increment and decrement return old values", "[graphics][shaders][rdna2]")

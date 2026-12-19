@@ -1982,12 +1982,16 @@ void Translator::EmitDs(const Decoded& decoded)
         // Unsigned atomic subtraction is modulo 2^32; adding its two's-complement
         // negation performs the operation atomically and returns the old word.
         Line(std::format("{{ uint o = 0u; if (act) {{ InterlockedAdd({}, 0u - {}, o); }}", at(offset), Vgpr(data0)));
-        WriteVector(vdst, "o");
+        if (name == "ds_sub_rtn_u32")
+        {
+            WriteVector(vdst, "o");
+        }
         Line("}");
     }
     else if (name == "ds_rsub_u32" || name == "ds_rsub_rtn_u32" || name == "ds_inc_u32" || name == "ds_inc_rtn_u32" ||
              name == "ds_dec_u32" || name == "ds_dec_rtn_u32")
     {
+        const bool returns = name.ends_with("_rtn_u32");
         const std::string data = Vgpr(data0);
         std::string next;
         if (name.starts_with("ds_rsub"))
@@ -2006,32 +2010,42 @@ void Translator::EmitDs(const Decoded& decoded)
                          "InterlockedCompareExchange({}, seen, next, prior); if (prior == seen) {{ break; }} seen = "
                          "prior; }} o = seen; }}",
                          at(offset), next, at(offset)));
-        WriteVector(vdst, "o");
+        if (returns)
+        {
+            WriteVector(vdst, "o");
+        }
         Line("}");
     }
     else if (name == "ds_mskor_b32" || name == "ds_mskor_rtn_b32")
     {
         // The mask clears selected bits before DATA1 supplies their replacement.
-        // A compare-exchange loop makes the read/modify/write atomic across lanes.
+        // Only the _rtn form has a destination operand in GFX10 assembler syntax.
         Line(std::format("{{ uint o = 0u; if (act) {{ uint seen = {}; [loop] for (;;) {{ uint prior; "
                          "InterlockedCompareExchange({}, seen, (seen & ~{}) | {}, prior); "
                          "if (prior == seen) {{ break; }} seen = prior; }} o = seen; }}",
                          at(offset), at(offset), Vgpr(data0), Vgpr(data1)));
-        WriteVector(vdst, "o");
+        if (name == "ds_mskor_rtn_b32")
+        {
+            WriteVector(vdst, "o");
+        }
         Line("}");
     }
     else if (name == "ds_cmpst_b32" || name == "ds_cmpst_rtn_b32")
     {
         Line(std::format("{{ uint o = 0u; if (act) {{ InterlockedCompareExchange({}, {}, {}, o); }}", at(offset),
                          Vgpr(data0), Vgpr(data1)));
-        WriteVector(vdst, "o");
+        if (name == "ds_cmpst_rtn_b32")
+        {
+            WriteVector(vdst, "o");
+        }
         Line("}");
     }
     else
     {
         std::string key(name.substr(3));
         const auto rtn = key.find("_rtn");
-        if (rtn != std::string::npos)
+        const bool returns = rtn != std::string::npos;
+        if (returns)
         {
             key.erase(rtn, 4);
         }
@@ -2042,7 +2056,10 @@ void Translator::EmitDs(const Decoded& decoded)
             return;
         }
         Line(std::format("{{ uint o = 0u; if (act) {{ {}({}, {}, o); }}", atomic->second, at(offset), Vgpr(data0)));
-        WriteVector(vdst, "o");
+        if (returns)
+        {
+            WriteVector(vdst, "o");
+        }
         Line("}");
     }
 }

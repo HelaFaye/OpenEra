@@ -1,7 +1,7 @@
 # Combined integration validation
 
 **Candidate reviewed:** `integration/all-open-prs-20261219`  
-**Candidate source revision before this record:** `65bb1faefd14a20b67b95ba621847b61717d3724`  
+**Candidate source revision before this record:** `a70adbc9a7102c4b1cacf2f3f44c8deecdd37802`  
 **Target:** Windows x64 OpenEra runtime and tests.
 
 This document tracks validation of the combined OpenEra candidate. Testing individual feature revisions is useful, but it does not replace building and testing their combined tree.
@@ -40,3 +40,12 @@ A fresh update to this pull request is required to emit a new `pull_request` syn
 - The missing-provider-marker guard returned from the first iteration of a directory-iterator loop, making the iterator increment expression unreachable under MSVC analysis. Replaced the loop with a single-entry probe that preserves the intended fail-closed behavior and reports directory iteration errors as I/O errors.
 - Added a regression test proving that an unmarked provider directory containing existing data is rejected and not adopted.
 - The failed run did not reach CTest. Clang-CL, compatibility-documentation, and static-analysis gates were still queued at the time of diagnosis. The corrected exact-head aggregate run is pending; no combined candidate pass is claimed.
+
+
+## 2026-12-19 — GFX10 LDS atomic destination-operand correction
+
+- Reviewed the AMD RDNA 2 ISA reference (12.13, LDS/GDS instructions) alongside LLVM 22's GFX10/GFX1030 assembler syntax. The reference says that `RTN` mnemonics return the prior memory value, but some individual base-opcode pseudocode rows also use `RETURN_DATA`; those statements conflict.
+- LLVM's GFX10 assembler grammar exposes a `vdst` operand only on the `*_rtn_*` variants for `DS_SUB`, `DS_RSUB`, `DS_INC/DEC`, `DS_MSKOR`, `DS_CMPST`, and other generic atomics. The translator now follows that operand grammar: base forms update memory without publishing a VGPR result; `_rtn` forms publish the old value.
+- Added paired positive/negative regression checks for destination writes across SUB, RSUB, INC/DEC, MSKOR, CMPST, and the generic ADD atomic path.
+- References: [AMD RDNA 2 ISA Reference Guide, §12.13](https://www.amd.com/content/dam/amd/en/documents/radeon-tech-docs/instruction-set-architectures/rdna2-shader-instruction-set-architecture.pdf); [LLVM 22 GFX10 assembler syntax](https://rocmdocs.amd.com/projects/llvm-project/en/latest/LLVM/llvm/html/AMDGPU/AMDGPUAsmGFX1030.html). This review uses public documentation only; no external implementation code was copied.
+- Aggregate CI [#50513669661](https://github.com/HelaFaye/OpenEra/actions/runs/50513669661) on the prior formatted head `a70adbc9a7102c4b1cacf2f3f44c8deecdd37802` was queued/starting while the correction was prepared. It is not cancelled; this follow-up requires exact-head validation.
