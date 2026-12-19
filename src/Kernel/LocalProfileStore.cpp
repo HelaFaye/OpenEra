@@ -9,8 +9,8 @@
 #include <limits>
 #include <mutex>
 #include <new>
-#include <stdexcept>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -71,8 +71,9 @@ bool ValidProfileId(std::string_view id)
 [[gsl::suppress("type.1")]] bool ValidDisplayName(std::string_view name) noexcept
 {
     if (name.empty() || name.size() > LocalProfileStore::kMaximumDisplayNameBytes ||
-        name.find('\0') != std::string_view::npos || name.find_first_of("\x01\x02\x03\x04\x05\x06\x07\x08\x09\x0a\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f\x7f") !=
-            std::string_view::npos)
+        name.find('\0') != std::string_view::npos ||
+        name.find_first_of("\x01\x02\x03\x04\x05\x06\x07\x08\x09\x0a\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16"
+                           "\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f\x7f") != std::string_view::npos)
     {
         return false;
     }
@@ -84,8 +85,8 @@ bool ValidProfileId(std::string_view id)
 [[gsl::suppress("type.1")]] std::optional<std::string> CreateProfileId()
 {
     std::array<uint8_t, 16> bytes{};
-    if (!BCRYPT_SUCCESS(BCryptGenRandom(nullptr, bytes.data(), static_cast<ULONG>(bytes.size()),
-                                        BCRYPT_USE_SYSTEM_PREFERRED_RNG)))
+    if (!BCRYPT_SUCCESS(
+            BCryptGenRandom(nullptr, bytes.data(), static_cast<ULONG>(bytes.size()), BCRYPT_USE_SYSTEM_PREFERRED_RNG)))
     {
         return std::nullopt;
     }
@@ -222,7 +223,7 @@ bool ReadFileBytes(const std::filesystem::path& path, std::vector<std::byte>& by
     {
         const DWORD code = GetLastError();
         error = code == ERROR_FILE_NOT_FOUND || code == ERROR_PATH_NOT_FOUND ? LocalProfileError::NotFound
-                                                                              : LocalProfileError::IoError;
+                                                                             : LocalProfileError::IoError;
         return false;
     }
 
@@ -285,8 +286,7 @@ bool WriteFileAtomically(const std::filesystem::path& path, std::span<const std:
         const uint64_t counter = TemporaryCounter().fetch_add(1);
         temporary = path;
         temporary += std::format(L".{}.{}.{}.tmp", GetCurrentProcessId(), GetCurrentThreadId(), counter);
-        file = CreateFileW(temporary.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_TEMPORARY,
-                           nullptr);
+        file = CreateFileW(temporary.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_TEMPORARY, nullptr);
         if (file != INVALID_HANDLE_VALUE)
         {
             break;
@@ -354,8 +354,8 @@ LocalProfileError ReadProfile(const std::filesystem::path& path, std::string_vie
     const auto version = reader.ReadU32();
     const auto idLength = reader.ReadU32();
     const auto nameLength = reader.ReadU32();
-    if (!magic || std::memcmp(magic->data(), kProfileMagic.data(), kProfileMagic.size()) != 0 ||
-        !version || *version != kFormatVersion || !idLength || !nameLength)
+    if (!magic || std::memcmp(magic->data(), kProfileMagic.data(), kProfileMagic.size()) != 0 || !version ||
+        *version != kFormatVersion || !idLength || !nameLength)
     {
         return LocalProfileError::CorruptData;
     }
@@ -374,7 +374,7 @@ LocalProfileError ReadProfile(const std::filesystem::path& path, std::string_vie
 
 // DisplayName is validated to 1..128 UTF-8 bytes before its fixed-width length is serialized.
 [[gsl::suppress("type.1")]] LocalProfileError WriteProfile(const std::filesystem::path& path,
-                                                        const LocalProfile& profile)
+                                                           const LocalProfile& profile)
 {
     if (!ValidProfileId(profile.Id) || !ValidDisplayName(profile.DisplayName))
     {
@@ -387,8 +387,7 @@ LocalProfileError ReadProfile(const std::filesystem::path& path, std::string_vie
     AppendU32(bytes, static_cast<uint32_t>(profile.DisplayName.size()));
     AppendText(bytes, profile.Id);
     AppendText(bytes, profile.DisplayName);
-    return WriteFileAtomically(path / L"profile.bin", bytes) ? LocalProfileError::Success
-                                                              : LocalProfileError::IoError;
+    return WriteFileAtomically(path / L"profile.bin", bytes) ? LocalProfileError::Success : LocalProfileError::IoError;
 }
 
 LocalProfileError WriteSelection(const std::filesystem::path& root, std::string_view id)
@@ -402,8 +401,7 @@ LocalProfileError WriteSelection(const std::filesystem::path& root, std::string_
     AppendU32(bytes, kFormatVersion);
     AppendU32(bytes, 36);
     AppendText(bytes, id);
-    return WriteFileAtomically(root / kSelectionFile, bytes) ? LocalProfileError::Success
-                                                              : LocalProfileError::IoError;
+    return WriteFileAtomically(root / kSelectionFile, bytes) ? LocalProfileError::Success : LocalProfileError::IoError;
 }
 
 LocalProfileError ReadSelection(const std::filesystem::path& root, std::string& id)
@@ -419,9 +417,9 @@ LocalProfileError ReadSelection(const std::filesystem::path& root, std::string& 
     const auto version = reader.ReadU32();
     const auto idLength = reader.ReadU32();
     std::string parsed;
-    if (!magic || std::memcmp(magic->data(), kSelectionMagic.data(), kSelectionMagic.size()) != 0 ||
-        !version || *version != kFormatVersion || !idLength || *idLength != 36 ||
-        !ReadText(reader, *idLength, 36, parsed) || reader.Remaining() != 0 || !ValidProfileId(parsed))
+    if (!magic || std::memcmp(magic->data(), kSelectionMagic.data(), kSelectionMagic.size()) != 0 || !version ||
+        *version != kFormatVersion || !idLength || *idLength != 36 || !ReadText(reader, *idLength, 36, parsed) ||
+        reader.Remaining() != 0 || !ValidProfileId(parsed))
     {
         return LocalProfileError::CorruptData;
     }
@@ -514,11 +512,8 @@ LocalProfileError LocalProfileStore::GetProfile(std::string_view id, LocalProfil
     }
     LocalProfile loaded;
     const std::string profileId(id);
-    const auto result = WithProfileLock(m_root,
-                                        [&]
-                                        {
-                                            return ReadProfile(ProfilePath(m_root, profileId), profileId, loaded);
-                                        });
+    const auto result =
+        WithProfileLock(m_root, [&] { return ReadProfile(ProfilePath(m_root, profileId), profileId, loaded); });
     if (result == LocalProfileError::Success)
     {
         profile = std::move(loaded);
@@ -595,19 +590,19 @@ LocalProfileError LocalProfileStore::SelectProfile(std::string_view id)
 LocalProfileError LocalProfileStore::GetSelectedProfile(LocalProfile& profile) const
 {
     LocalProfile selected;
-    const auto result = WithProfileLock(m_root,
-                                        [&]
-                                        {
-                                            std::string id;
-                                            const auto selection = ReadSelection(m_root, id);
-                                            if (selection != LocalProfileError::Success)
-                                            {
-                                                return selection;
-                                            }
-                                            const auto loaded = ReadProfile(ProfilePath(m_root, id), id, selected);
-                                            return loaded == LocalProfileError::NotFound ? LocalProfileError::CorruptData
-                                                                                         : loaded;
-                                        });
+    const auto result =
+        WithProfileLock(m_root,
+                        [&]
+                        {
+                            std::string id;
+                            const auto selection = ReadSelection(m_root, id);
+                            if (selection != LocalProfileError::Success)
+                            {
+                                return selection;
+                            }
+                            const auto loaded = ReadProfile(ProfilePath(m_root, id), id, selected);
+                            return loaded == LocalProfileError::NotFound ? LocalProfileError::CorruptData : loaded;
+                        });
     if (result == LocalProfileError::Success)
     {
         profile = std::move(selected);
