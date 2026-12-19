@@ -1,184 +1,85 @@
-# Current status — 2026-12-19
+# OpenEra capability-porting progress
 
-This authoritative block reflects the latest fully validated feature heads; older historical entries are retained below.
+Updated: 2026-12-19
 
-## PR #22 — aggregate integration
-- Branch `integration/all-open-prs-20261219`; head `e8bfac353779d4bb6e95e1916d9599f379332912`; base `main`.
-- Draft and mergeable. Exact-head [workflow #50519210500](https://github.com/HelaFaye/OpenEra/actions/runs/50519210500) passed MSVC/Core Check/CTest, Clang-CL/CTest, clang-format/clang-tidy and compatibility docs.
-- Keep as a frozen aggregate integration/CI artifact and reviewer index, not the preferred broad feature merge. Its clean-room and all-parser checklist items remain unchecked pending a full file-level review.
+This is the authoritative current status. Earlier duplicate status snapshots have been consolidated; the decision history below retains the engineering rationale needed to continue the work.
 
-## PR #23 — local profile and transactional save-store
-- Branch `integration/profile-save-foundations-20261219`; validated head `dbdffdb4c808fff61e674af027bd408079ef79f3`.
-- Exact-head [workflow #50531334131](https://github.com/HelaFaye/OpenEra/actions/runs/50531334131) passed all four jobs: MSVC + C++ Core Check/CTest, Clang-CL/CTest, clang-format/clang-tidy, and compatibility docs.
-- This final status/handoff update is docs-only; the updated documentation head requires its own exact-head CI.
-- The profile UUID is OpenEra-local, not XUID/XUserHandle. The backend does not implement sign-in, XUser/XGameSave runtime exports, cloud/provider sync, or production long-path support.
+## Current pull requests and exact-head evidence
 
-## PR #24 — DirectStorage physical-page destinations
-- Branch `feat/dstorage-physical-pages-20261219`; validated head `ae61ad6fd12f175f9f97a919974647bda698c65b`; second parent/base is latest PR #23 head `dbdffdb4c808fff61e674af027bd408079ef79f3`.
-- GitHub reports PR #24 mergeable/clean. Comparison against PR #23 lists only DirectStorage source/test files.
-- Exact-head [workflow #50531426210](https://github.com/HelaFaye/OpenEra/actions/runs/50531426210) passed all four jobs: MSVC + C++ Core Check/CTest, Clang-CL/CTest, clang-format/clang-tidy, and compatibility docs.
-- The earlier formatter artifact #17326209784 was applied exactly to `tests/StorageTransferTests.cpp`; its Git blob SHA matched normalized artifact content. No runtime behavior changed in that formatting correction.
-- BCPack remains unsupported; no exceptional VIctory table data is imported.
+### PR #22 — aggregate integration candidate
 
-## CONTRIBUTING compliance
-- PR #22/#23/#24 descriptions use Summary, Reviewer notes, Testing, Public references and Checklist. PR #22's clean-room and parser-coverage checklist items remain unchecked pending a full file-level review.
-- Public references include Microsoft Learn DirectStorage/XUser/XGameSave docs, AMD RDNA2/CDNA2 ISA references, LLVM AMDGPU assembler syntax, and OpenEra-owned observations. Belobug/VIctory is cited as a research lead only; no code or undocumented runtime mapping is claimed as copied.
-- Historical commit subjects include non-allowlisted `fix:`, `refactor:`, `style:`, `ci:` and `test:` prefixes. Preserve published history; no rewrite/force-push. New corrective commits use `docs:`.
-- GitHub Issues are disabled on this fork (`has_issues=false`). Do not invent issue numbers; disclose the limitation and link related PRs.
-- A pre-work Discord announcement or issue comment has not been independently verified; leave it unverified.
-- Scoped review found no proprietary SDK headers, leaked source, console binaries, keys, dumps or game assets. This is not blanket certification of all historical files.
-- Windows CI/synthetic tests do not prove commercial-title compatibility, FEX/Wine process start, GPU execution, or physical-device qualification.
+- [PR #22](https://github.com/HelaFaye/OpenEra/pull/22), branch integration/all-open-prs-20261219, head e8bfac353779d4bb6e95e1916d9599f379332912, base main.
+- Draft and mergeable. Exact-head [workflow #50519210500](https://github.com/HelaFaye/OpenEra/actions/runs/50519210500) passed MSVC + C++ Core Check/CTest, Clang-CL/CTest, clang-format/clang-tidy, and compatibility-doc checks.
+- Retain as a frozen integration/CI artifact and reviewer index, not the preferred broad feature merge. Its aggregate clean-room and parser-coverage checklist items remain unchecked until a complete file-level audit is performed.
 
-## Documentation set
-- `docs/PORTING-PLAN.md` and this file track current state and exact CI evidence.
-- `COMPATIBILITY.md` separates local profile/save backend from XUser/XGameSave API coverage and marks DirectStorage physical-page destinations partial.
-- `README.md` describes local profiles and partial raw/zlib DirectStorage support; BCPack remains unsupported.
-- `.github/pull_request_template.md` prompts for Public references and explains the disabled-issue-tracker limitation.
-- `AGENTS.md` records the disabled-Issues policy.
-- `docs/HANDOFF-2026-12-19.md` provides branch pointers, validation, limitations, and next steps.
-- `src/Kernel/StorageTransfer.h` distinguishes Microsoft's page-array contract from OpenEra's internal frame representation.
+### PR #23 — OpenEra-local profiles and transactional saves
+
+- [PR #23](https://github.com/HelaFaye/OpenEra/pull/23), branch integration/profile-save-foundations-20261219, feature head dbdffdb4c808fff61e674af027bd408079ef79f3, base main.
+- Draft and mergeable. Exact-head [workflow #50531334131](https://github.com/HelaFaye/OpenEra/actions/runs/50531334131) passed all four jobs: MSVC + C++ Core Check/CTest, Clang-CL/CTest, clang-format/clang-tidy, and compatibility documentation.
+- Integrates the local persistent profile catalog and transactional local save-store from focused PRs [#8](https://github.com/HelaFaye/OpenEra/pull/8) and [#4](https://github.com/HelaFaye/OpenEra/pull/4). It adds a cross-component test for per-profile data isolation and persistence.
+- Boundary: a profile UUID is an OpenEra-local identity, not an XUID or XUserHandle. This branch does not implement Xbox sign-in, public XUser/XGameSave exports, provider/cloud synchronization, conflict resolution, or production long-path support.
+
+### PR #24 — DirectStorage physical-page destinations
+
+- [PR #24](https://github.com/HelaFaye/OpenEra/pull/24), branch feat/dstorage-physical-pages-20261219, feature head ae61ad6fd12f175f9f97a919974647bda698c65b, based on PR #23 head dbdffdb4c808fff61e674af027bd408079ef79f3.
+- Draft and mergeable; the stack is cleanly reconciled. Comparing PR #24 against PR #23 yields only the seven DirectStorage implementation/test files.
+- Exact-head [workflow #50531426210](https://github.com/HelaFaye/OpenEra/actions/runs/50531426210) passed all four jobs: MSVC + C++ Core Check/CTest, Clang-CL/CTest, clang-format/clang-tidy, and compatibility documentation.
+- Both compiler test logs report **343/343 tests passed**. All four focused DirectStorage tests passed in both suites: cross-page write, invalid page-list/offset rejection, raw queue-shim request, and zlib queue-shim request.
+- The earlier formatter failure was resolved using the workflow's formatter artifact; the corrections were formatting-only and did not change implementation behavior.
+- Boundary: raw and zlib physical-page destinations are implemented; BCPack remains unsupported. No title or hardware compatibility is claimed.
+
+## DirectStorage contract and provenance boundary
+
+Microsoft Learn describes the public request contract as a destination page array identifying 64-KiB physical pages allocated through XMemAllocatePhysicalPages, with a byte offset into the first page; DestinationIsPhysicalPages selects the page-array form. Public references are included in PR #24 and the porting plan.
+
+OpenEra's allocator uses an internal handle representation: its XMemAllocatePhysicalPages shim returns a 64-KiB page handle encoded as the first 4-KiB frame unit (a multiple of 16). DirectStorage passes the returned values unchanged to OpenEra's PhysicalMemory mapper, which decodes them. The multiple-of-16 rule is verified in OpenEra's own source and is not presented as an independently documented Microsoft ABI formula.
+
+BCPack algorithm/data provenance remains separate. No exceptional VIctory BCPack table data is included.
+
+## CONTRIBUTING compliance status
+
+| Requirement | Current assessment |
+|---|---|
+| Clean-room scope | PR #23/#24 scoped source/docs review found no proprietary SDK headers, leaked source, console binaries, keys, dumps, game assets, or copied BCPack tables. This is not blanket certification of the entire historical aggregate. PR #22's full file-level review remains open. |
+| Attribution / Public references | PR #22–#24 have Public references sections. Documentation/API and AMD/LLVM sources are named. OpenEra-owned allocator observations are identified as such; VIctory/Belobug remains a research lead only. |
+| Focused review | PR #23 and #24 are separate and ordered. PR #22 remains a larger frozen aggregate validation artifact, not the recommended merge unit. |
+| Branch discipline | Work stayed on feature/integration branches; main was not changed. PR #24 is stacked on the current PR #23 feature head. |
+| Commit format | Historical commits contain non-allowlisted prefixes such as fix:, refactor:, style:, ci:, and test:. Preserve published history; do not rewrite/force-push. All corrective documentation commits use docs:; future commits must use an allowed subsystem prefix. |
+| PR template | PR descriptions use Summary, Reviewer notes, Public references, Testing, and Checklist. The repository PR template now prompts for public references and handles the disabled-issue-tracker case. |
+| Issue linking | The fork has has_issues=false; issue creation is disabled. Do not invent issue numbers. Link related PRs and disclose the limitation. |
+| Community announcement | No pre-work Discord announcement or issue comment has been independently verified. Do not claim one occurred; record a link if a future announcement is made. |
+| Verification | Exact-head Windows CI for PR #22, #23, and #24 passed the four configured gates. Build/test results do not prove game compatibility, FEX/Wine process start, GPU execution, or hardware qualification. |
+
+## Documentation inventory
+
+- CONTRIBUTING.md: source-of-truth policy; read before each new workstream.
+- AGENTS.md: repository preservation, provenance, exact-head CI, and disabled-issue-tracker instructions.
+- README.md: correctly describes local profiles and partial raw/zlib physical-page support; it states that no commercial titles run yet.
+- COMPATIBILITY.md: keeps the local profile/save backend separate from the XUser (0/16) and XGameSave (0/13) API counts; DirectStorage is partial and BCPack unsupported.
+- .github/pull_request_template.md: asks for Summary, Reviewer notes, Public references, Testing, and Checklist; handles the disabled issue tracker.
+- docs/PORTING-PLAN.md: ordered implementation plan and public provenance.
+- docs/PORTING-PROGRESS.md: this authoritative current ledger and engineering decision history.
+- docs/HANDOFF-2026-12-19.md: engineering handoff for the next contributor.
 
 ## Next actions
-1. Run exact-head CI for this final documentation refresh on PR #23.
-2. Copy the refreshed documentation into PR #24 while preserving its DirectStorage delta and second-parent relationship to PR #23.
-3. Require all four checks on the resulting exact PR #24 head before considering merge.
-4. Keep PRs #22–#24 in draft pending maintainer review; preferred order is #23 then #24.
-5. Keep XUser/XGameSave interface work blocked pending independent OpenEra evidence; keep BCPack data excluded.
 
----
-## 2026-12-19 — PR #23 Clang-Tidy move exception and formatting follow-up
+1. Keep PRs #22–#24 in draft until maintainer review. Prefer the focused sequence: review/merge PR #23, then update/review/merge stacked PR #24.
+2. After PR #23 is merged, verify PR #24's base and exact diff against the resulting main; do not merge the aggregate PR #22 as a substitute.
+3. Keep XUser/XGameSave adapters blocked until each public API contract and any undocumented interface behavior has independent evidence.
+4. Keep BCPack unsupported until algorithm code, lookup tables, and data provenance are separately reviewed.
+5. For future substantial work, announce before implementation through the project's Discord where appropriate and retain a verifiable announcement link.
+6. Use only approved new commit subjects: core:, loader:, kernel:, graphics:, app:, tests:, tooling:, or docs:.
 
-- Exact PR #23 head `67bf49dc8d87f35ac9480eb62a6a20969ae47d6a` workflow [#50520247442](https://github.com/HelaFaye/OpenEra/actions/runs/50520247442) passed MSVC + C++ Core Check and the complete Clang-CL CTest suite, including the shortened profile/save integration fixture. Compatibility docs passed.
-- The remaining clang-tidy job failed on two distinct issues: clang-format violations in `LocalSaveStore.cpp`, and `bugprone-exception-escape` because moving `std::map` can allocate/throw while `Update` move operations are required to be non-throwing.
-- Removed the reported formatting defects. Reworked Update move construction and assignment to swap the change map with an empty map instead of invoking map move construction/assignment. `Abort()` clears the destination map first, and `std::map::swap` with its default equal allocator transfers the staged blob changes without allocating; this preserves transaction identity while keeping the move operations non-throwing.
-- Exact-head clang-format, clang-tidy, MSVC/Core Check and Clang-CL must be rerun. PR #24 remains stacked and awaits this base's accepted checks.
+## Engineering decision history
 
+### Profile/save integration test fixture
 
-## 2026-12-19 — PR #23 exact-head Windows failures and follow-up
+The initial combined Windows profile/save regression hit an IoError while creating a save container. The fixture's nested temporary path could exceed the legacy Windows path limit once the atomic-write temporary suffix was added. The test now uses short fixture components (P/p/Profiles/<uuid>/T/t) to isolate profile persistence from that environmental path-length issue. This is a test-fixture adjustment, not production long-path support.
 
-- Exact PR #23 head `d9bad95db631d5598b8b724b96a13cc6accb9338` workflow [#50517240212](https://github.com/HelaFaye/OpenEra/actions/runs/50517240212): compatibility docs passed; MSVC + Core Check and Clang-CL each reported 338/339 tests passing. The sole failure was the new profile/save integration test at `CreateContainer("campaign")`, returning `IoError`. Existing standalone profile and save tests passed.
-- The integration fixture combined the OS temp directory with a catalog/profile/title/SCID/container hierarchy and WriteFileAtomically's additional temporary-file suffix. This likely exceeded Windows' legacy MAX_PATH path limit. To keep this test focused on profile isolation, the fixture now uses short path components (`P/p/Profiles/<uuid>/T/t`). This does not claim or add production long-path support; that is a separate requirement and should be tested independently.
-- Applied the exact clang-tidy corrections previously found: forward callable references, const file locks, `auto` for bit-cast sizes, const-reference path constructor parameters, unnecessary-move removal, non-nested filesystem error flow, explicit parentheses, observable cleanup diagnostics, const manifest initialization, named move parameters, explicit non-throwing private Update construction, and static constexpr style.
-- Renamed the save path-safety test's constexpr identifiers to the required `kContainer`/`kBlob` naming.
-- Exact-head MSVC/Core Check, Clang-CL, clang-format and clang-tidy must be rerun. PR #24 is stacked on PR #23 and needs its own exact-head checks after the base advances.
-# OpenEra capability-porting progress
+### Transactional Update move ownership
 
-Updated: 2026-12-19
+The first attempted non-throwing move of a map-valued Update was not safe to mark noexcept: MSVC's std::map implementation may allocate during default/move internals. The final implementation owns the staged ChangeMap through std::unique_ptr. The active-update constructor performs the allocation and may throw (caught at the store-lock boundary); move construction/assignment transfer unique ownership without allocating. An inactive/default Update holds a null map, and write/submit paths reject inactive or null-map state. Exact-head Windows CI and clang-tidy passed on the recorded PR #23 head.
 
-## Current exact-head status — 2026-12-19
+### DirectStorage formatting repair
 
-### Integration candidate PR #22
-- Draft [PR #22](https://github.com/HelaFaye/OpenEra/pull/22) remains at immutable head `e8bfac353779d4bb6e95e1916d9599f379332912`, based on `main`.
-- Exact-head aggregate [workflow #50519210500](https://github.com/HelaFaye/OpenEra/actions/runs/50519210500) passed all four jobs: MSVC + C++ Core Check/CTest, Clang-CL/CTest, compatibility documentation, and clang-format/clang-tidy.
-- This is the current integrated baseline used by VexRock's focused FEX experiment. Passing Windows CI does not establish Wine/FEX execution or GameCore/title compatibility.
-
-### Local profile + transactional save integration — PR #23
-- Draft [PR #23](https://github.com/HelaFaye/OpenEra/pull/23), branch `integration/profile-save-foundations-20261219`, current head `62ac30b9d691bf2f9aef8ad548c4d0ce5d9762cb`, based on `main`.
-- Exact-head [workflow #50524036681](https://github.com/HelaFaye/OpenEra/actions/runs/50524036681) passed all four gates: MSVC + C++ Core Check/CTest, Clang-CL/CTest, compatibility docs, clang-format, and clang-tidy.
-- The cross-component profile/save integration test passed in both Windows toolchain suites. The fixture uses short path components to isolate profile persistence from Windows legacy path-length constraints; this is not a claim that production long-path support has been implemented.
-- The save transaction's staged change map is now owned through a move-only allocation. Exact CI passing validates this current implementation's Windows build/tests and static analysis; continue review for exception-safety, move semantics, and transaction-abort behavior.
-- PR #23 remains draft and unmerged. Do not close or rewrite source PRs #4 and #8 as part of this validation.
-
-### DirectStorage physical-page destinations — PR #24
-- Draft [PR #24](https://github.com/HelaFaye/OpenEra/pull/24), branch `feat/dstorage-physical-pages-20261219`, head `05b84baaeabde9aa50ce882968fae8854269a973`, based on PR #23 at `62ac30b9d691bf2f9aef8ad548c4d0ce5d9762cb`.
-- Exact-head [workflow #50524859133](https://github.com/HelaFaye/OpenEra/actions/runs/50524859133) passed MSVC + C++ Core Check/CTest, Clang-CL/CTest, clang-tidy, and compatibility documentation.
-- The only failing gate was clang-format. Reported changed files: `src/Kernel/StorageShims.cpp`, `src/Kernel/StorageTransfer.cpp`, `src/Kernel/StorageTransfer.h`, `tests/StorageShimTests.cpp`, and `tests/StorageTransferTests.cpp`.
-- GitHub uploaded formatter repair artifact [17324591739](https://github.com/HelaFaye/OpenEra/actions/runs/50524859133/artifacts/17324591739). Apply the formatter-generated output only to the five identified files, inspect the diff, rerun exact-head CI, and then review semantics. PR #24 remains draft and unmerged.
-- Preserve the stacked base relationship: validate PR #23 before treating PR #24 as merge-ready. Do not silently merge either branch.
-
-### Immediate next steps
-1. Apply the formatter artifact to PR #24's five named files without changing storage behavior; run shell/status/diff and exact-head Windows CI.
-2. Review PR #23's public API/identity semantics and transactional guarantees, then decide whether to mark ready for review. Keep local profile UUIDs distinct from XUIDs/XUser handles.
-3. Decide the integration order for PR #22 and PR #23 by inspecting their overlapping CMake/test changes; they are separate heads against `main`, not a guaranteed fast-forward stack. Preserve both histories.
-4. Keep XUser/XGameSave runtime adapters blocked until independent OpenEra recordings and self-authored probes establish undocumented interface behavior. Do not copy hidden GUIDs, slots, vtables, or calling conventions from VIctory or other reverse-engineered projects.
-
-Historical entries below record earlier diagnostics and should be read as history; their stated current/pending statuses are superseded by this section.
-
----
-
-## 2026-12-19 — PR #23 Clang-Tidy move exception and formatting follow-up
-
-- Exact PR #23 head `67bf49dc8d87f35ac9480eb62a6a20969ae47d6a` workflow [#50520247442](https://github.com/HelaFaye/OpenEra/actions/runs/50520247442) passed MSVC + C++ Core Check and the complete Clang-CL CTest suite, including the shortened profile/save integration fixture. Compatibility docs passed.
-- The remaining clang-tidy job failed on two distinct issues: clang-format violations in `LocalSaveStore.cpp`, and `bugprone-exception-escape` because moving `std::map` can allocate/throw while `Update` move operations are required to be non-throwing.
-- Removed the reported formatting defects. Reworked Update move construction and assignment to swap the change map with an empty map instead of invoking map move construction/assignment. `Abort()` clears the destination map first, and `std::map::swap` with its default equal allocator transfers the staged blob changes without allocating; this preserves transaction identity while keeping the move operations non-throwing.
-- Exact-head clang-format, clang-tidy, MSVC/Core Check and Clang-CL must be rerun. PR #24 remains stacked and awaits this base's accepted checks.
-
-
-## 2026-12-19 — PR #23 exact-head Windows failures and follow-up
-
-- Exact PR #23 head `d9bad95db631d5598b8b724b96a13cc6accb9338` workflow [#50517240212](https://github.com/HelaFaye/OpenEra/actions/runs/50517240212): compatibility docs passed; MSVC + Core Check and Clang-CL each reported 338/339 tests passing. The sole failure was the new profile/save integration test at `CreateContainer("campaign")`, returning `IoError`. Existing standalone profile and save tests passed.
-- The integration fixture combined the OS temp directory with a catalog/profile/title/SCID/container hierarchy and WriteFileAtomically's additional temporary-file suffix. This likely exceeded Windows' legacy MAX_PATH path limit. To keep this test focused on profile isolation, the fixture now uses short path components (`P/p/Profiles/<uuid>/T/t`). This does not claim or add production long-path support; that is a separate requirement and should be tested independently.
-- Applied the exact clang-tidy corrections previously found: forward callable references, const file locks, `auto` for bit-cast sizes, const-reference path constructor parameters, unnecessary-move removal, non-nested filesystem error flow, explicit parentheses, observable cleanup diagnostics, const manifest initialization, named move parameters, explicit non-throwing private Update construction, and static constexpr style.
-- Renamed the save path-safety test's constexpr identifiers to the required `kContainer`/`kBlob` naming.
-- Exact-head MSVC/Core Check, Clang-CL, clang-format and clang-tidy must be rerun. PR #24 is stacked on PR #23 and needs its own exact-head checks after the base advances.
-
-# OpenEra capability-porting progress
-
-Updated: 2026-12-19
-
-## Source snapshots reviewed
-
-- OpenEra main: 4512c123b1c4330e91daa361ebd2cc5c04b63573.
-- VIctory comparison source in HelaFaye/Belobug-HUD-Audit-Handoff: 8f27949d74de1da2caf8aa597fdcd328b85ea906.
-- OpenEra PR #4 transactional save store: 1e96f5e11ca67b4e6504fe74de383ebcdde85016, draft and mergeable at review time.
-- OpenEra PR #8 persistent local profiles: 9c88d52a11056ac27f95bb262d3d5a87432d23ef, draft and mergeable at review time.
-- OpenEra PR #23 integration head: 57db0c0bbef40696e783f9452ef98c13bbb177e0, draft, mergeable, clean against main at time of review.
-
-PR #4 and PR #8 both target the same observed main base and both change src/Kernel/CMakeLists.txt and tests/CMakeLists.txt. Neither original PR is merged or rewritten by this work. PR #23 combines their exact heads as a two-parent integration commit and resolves the shared CMake changes additively.
-
-## Baseline findings
-
-| Capability | OpenEra baseline | Porting assessment |
-|---|---|---|
-| Local profile catalog | PR #8 adds persistent UUID-v4 OpenEra-local profiles with explicit selection. | Integrated on PR #23; do not equate UUID with XUID. |
-| Transactional local saves | PR #4 adds content-addressed blobs, versioned manifests, quotas, revisions, locking, and recovery. | Integrated on PR #23; cross-component profile scope test added. |
-| XUser / XGameSave | Compatibility matrix reports 0/16 and 0/13 public functions implemented. | Backend integration is not the Xbox-facing API layer; use documented exported API signatures and preserve local/offline identity semantics. Any hidden runtime-interface mapping still requires independent OpenEra evidence. |
-| DirectStorage | Existing StorageShims.cpp implements queues, file reads, and zlib; BCPack and physical-page destinations are reported unsupported in code. | Next port candidate: physical-page destinations using OpenEra PhysicalMemory. BCPack algorithm/data provenance remains a separate decision. |
-| Audio | Existing AudioShims.cpp implements APU allocation/address mapping and partial SHAPE setup; audio processing is not complete. | XMA2 decoder is a port candidate; full SHAPE mixing/DSP remains out of scope for this step. |
-| Texture layout | TextureLayout.cpp and TextureComputer.cpp already calculate RDNA2 layouts. | Focus on descriptor/resource flow and shader sampling, not duplicating layout code. |
-| Shader / GPU | Native RDNA2-to-DXIL pipeline and unified-memory foundations exist; several resource, texture, and pipeline-state paths remain incomplete. | Longer-term, correctness-first workstream. |
-
-## Work completed
-
-- Created branch integration/profile-save-foundations-20261219 from a two-parent merge commit containing the exact PR #4 and PR #8 heads.
-- Combined both production source lists and both test source lists in the kernel/test CMake files.
-- Added tests/LocalProfileSaveIntegrationTests.cpp, proving that two OpenEra-local profile IDs see separate save namespaces and that the first profile's data persists after switching away and back.
-- Added AGENTS.md with OpenEra clean-room/provenance and verification rules.
-- Added docs/PORTING-PLAN.md and this progress record.
-- Opened draft PR #23: https://github.com/HelaFaye/OpenEra/pull/23.
-- Verified PR #23 head 57db0c0bbef40696e783f9452ef98c13bbb177e0 is mergeable and mergeable_state is clean against main SHA 4512c123b1c4330e91daa361ebd2cc5c04b63573.
-
-## CI and validation ledger
-
-| Check | Result | Evidence |
-|---|---|---|
-| PR #4 / PR #8 mergeability | Both mergeable, both draft | GitHub PR metadata checked 2026-12-19 |
-| PR #23 mergeability | Mergeable; clean | GitHub pull request metadata for head 57db0c0bbef40696e783f9452ef98c13bbb177e0 |
-| PR #23 Actions workflow | No run was created; repository Actions runs endpoint returned total_count=0, and PR head had no check runs or status contexts | Not a pass. Workflow file .github/workflows/ci.yml exists and defines Windows MSVC/Core Check, Clang-CL, docs, and lint jobs. Actions are not currently running/visible for this repository. |
-| Combined Windows build and tests | Not run | No Windows runner was available through the current tool connection; source-only mergeability does not prove compilation. |
-| New profile/save integration test | Added, not executed | tests/LocalProfileSaveIntegrationTests.cpp; exact-head CI required. |
-
-## Clean-room and provenance decisions
-
-- OpenEra CONTRIBUTING.md is authoritative.
-- Do not import VIctory's undocumented runtime provider GUIDs or vtable slots. Microsoft Learn documents XUser and XGameSave function signatures and the xgameruntime.lib import library; use that public surface for named exports where applicable. Hidden QueryApiImpl mappings must be independently observed by OpenEra.
-- VIctory's BCPack table file is explicitly exceptional; no table data is copied as part of this work.
-- VIctory's XMA2 implementation is a separate code-plus-data review. Verify exact source revision, notices, dependencies, and table provenance before adapting.
-- No game assets, proprietary binaries, dumps, or title-derived material are part of this branch.
-
-## Next steps
-
-1. Get Actions execution available for OpenEra PRs, or use an equivalent Windows environment, and run the exact PR #23 head through MSVC/Core Check, Clang-CL, docs, clang-format, clang-tidy, and CTest.
-2. Address any compile or test findings before considering PR #23 ready to merge.
-3. Implement documented XUser/XGameSave exports using the local profile/save backends only with explicit local/offline semantics; do not invent Xbox credentials or cloud behavior.
-4. Implement DirectStorage physical-page destinations using PhysicalMemory and focused Windows tests.
-5. Review BCPack source and data provenance separately, then revisit XMA2 decoding and graphics/resource correctness.
-
-Update this file on each substantive porting PR with exact commit, CI URL, completed/failed/skipped checks, limitations, and next steps.
-
-
-## 2026-12-19 — make Update move construction genuinely non-throwing
-
-Exact-head Core Check and clang-tidy runs [#50522979138](https://github.com/HelaFaye/OpenEra/actions/runs/50522979138) and [#50523260218](https://github.com/HelaFaye/OpenEra/actions/runs/50523260218) rejected a map-valued `Update` move constructor: MSVC's `std::map` default/move internals can allocate a sentinel node, so simply swapping with a default-constructed map did not establish a non-throwing move. The earlier idea of marking that constructor `noexcept` was therefore not adopted.
-
-The staged changes now allocate the `ChangeMap` only in the private active-update constructor, where allocation failure is caught by `WithStoreLock`. The move constructor and move assignment transfer a `std::unique_ptr<ChangeMap>`, which is non-allocating and non-throwing. A default/inactive `Update` keeps a null map and all write/submit methods reject an inactive or null-map state. The private state/container/revision constructor remains potentially throwing, correctly reflecting its allocations.
+The formatter artifact for the pre-repair PR #24 run identified three formatting differences in tests/StorageTransferTests.cpp. The artifact's normalized content was applied; the final exact-head run then passed formatting, clang-tidy, both Windows build/test jobs, and compatibility docs. The DirectStorage implementation was not behaviorally changed by that repair.
