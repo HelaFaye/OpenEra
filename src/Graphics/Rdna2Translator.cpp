@@ -1857,11 +1857,36 @@ void Translator::EmitDs(const Decoded& decoded)
         WriteVector(vdst + 1, "b");
         Line("}");
     }
-    else if (name == "ds_read_u16" || name == "ds_read_u16_d16_hi")
+    else if (name == "ds_read_u8" || name == "ds_read_i8" || name == "ds_read_u16" || name == "ds_read_i16" ||
+             name == "ds_read_u8_d16" || name == "ds_read_u8_d16_hi" || name == "ds_read_i8_d16" ||
+             name == "ds_read_i8_d16_hi" || name == "ds_read_u16_d16" || name == "ds_read_u16_d16_hi")
     {
-        const auto half = std::format("(({} >> ((({} + {}u) & 2u) * 8u)) & 0xFFFFu)", at(offset), address, offset);
-        // d16_hi: into the high half, keeping the low.
-        WriteVector(vdst, name == "ds_read_u16" ? half : std::format("({} & 0xFFFFu) | ({} << 16)", Vgpr(vdst), half));
+        const bool byte = name.find("8") != std::string_view::npos;
+        const bool signedValue = name.find("_i") != std::string_view::npos;
+        const bool d16 = name.find("_d16") != std::string_view::npos;
+        const bool high = name.ends_with("_d16_hi");
+        const auto shift = byte ? std::format("((({} + {}u) & 3u) * 8u)", address, offset) :
+                                  std::format("((({} + {}u) & 2u) * 8u)", address, offset);
+        const auto mask = byte ? "0xFFu" : "0xFFFFu";
+        const auto bits = std::format("(({} >> {}) & {})", at(offset), shift, mask);
+        const auto value = signedValue
+                               ? (byte ? std::format("uint(int({} << 24u) >> 24u)", bits)
+                                       : std::format("uint(int({} << 16u) >> 16u)", bits))
+                               : bits;
+        if (!d16)
+        {
+            WriteVector(vdst, value);
+        }
+        else if (high)
+        {
+            // D16_HI updates only the upper half and preserves the lower half.
+            WriteVector(vdst, std::format("({} & 0xFFFFu) | (({} & 0xFFFFu) << 16u)", Vgpr(vdst), value));
+        }
+        else
+        {
+            // D16 updates only the lower half and preserves the upper half.
+            WriteVector(vdst, std::format("({} & 0xFFFF0000u) | ({} & 0xFFFFu)", Vgpr(vdst), value));
+        }
     }
     else if (name == "ds_write_b16" || name == "ds_write_b16_d16_hi")
     {
