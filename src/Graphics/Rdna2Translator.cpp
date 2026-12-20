@@ -1885,11 +1885,15 @@ void Translator::EmitDs(const Decoded& decoded)
         }
         Line("}");
     }
-    else if (name == "ds_cmpst_rtn_b32")
+    else if (name == "ds_cmpst_b32" || name == "ds_cmpst_rtn_b32")
     {
+        const bool returns = name == "ds_cmpst_rtn_b32";
         Line(std::format("{{ uint o = 0u; if (act) {{ InterlockedCompareExchange({}, {}, {}, o); }}", at(offset),
                          Vgpr(data0), Vgpr(data1)));
-        WriteVector(vdst, "o");
+        if (returns)
+        {
+            WriteVector(vdst, "o");
+        }
         Line("}");
     }
     else
