@@ -4,7 +4,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <map>
+#include <memory>
+#include <mutex>
 #include <optional>
 #include <span>
 #include <string>
@@ -38,7 +41,7 @@ inline constexpr std::string_view kTranslationFolder = "Dxil3";
 class ShaderCache
 {
 public:
-    explicit ShaderCache(std::filesystem::path directory) noexcept
+    explicit ShaderCache(std::filesystem::path directory)
         : m_directory(std::move(directory))
     {
     }
@@ -46,12 +49,21 @@ public:
     [[nodiscard]] const std::filesystem::path& Directory() const noexcept { return m_directory; }
     [[nodiscard]] std::optional<std::vector<std::byte>> Find(const ShaderHash& hash) const;
     [[nodiscard]] bool Store(const ShaderHash& hash, std::span<const std::byte> dxil) const;
+    // Serializes a cache miss for this shader within this cache instance. The generator is called
+    // at most once while concurrent callers are resolving the same key; a published entry is re-read.
+    using Generator = std::function<std::optional<std::vector<std::byte>>()>;
+    [[nodiscard]] std::optional<std::vector<std::byte>> FindOrCreate(const ShaderHash& hash,
+                                                                     const Generator& generate) const;
     // Keeps a native container for baking, once.
     [[nodiscard]] bool Remember(const ShaderHash& hash, std::span<const std::byte> container) const;
     [[nodiscard]] std::vector<std::filesystem::path> Remembered() const;
 
 private:
+    [[nodiscard]] std::shared_ptr<std::mutex> Flight(const ShaderHash& hash) const;
+
     std::filesystem::path m_directory;
+    mutable std::mutex m_flightsLock;
+    mutable std::map<ShaderHash, std::weak_ptr<std::mutex>> m_flights;
 };
 
 // The cache and mode pipeline creation uses, set by the launcher before a title runs. Without one, shaders

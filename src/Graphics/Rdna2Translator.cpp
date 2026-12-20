@@ -1786,7 +1786,10 @@ void Translator::EmitDs(const Decoded& decoded)
     const uint32_t vdst = Bits(second, 24, 8);
     const std::string_view name = decoded.Name;
     const uint32_t offset = offset0 | (offset1 << 8);
-    const uint32_t width = m_wave64 ? 64 : 32;
+    if (name == "ds_nop")
+    {
+        return;
+    }
     if (name == "ds_swizzle_b32")
     {
         std::string lane;
@@ -1804,8 +1807,39 @@ void Translator::EmitDs(const Decoded& decoded)
     }
     if (name == "ds_bpermute_b32")
     {
-        WriteVector(vdst,
-                    std::format("ReadLane({}, (({} + {}u) >> 2) & {}u)", Vgpr(data0), address, offset, width - 1));
+        // RDNA2 permutes operate independently within each 32-lane half-wave,
+        // including wave64 mode. ADDR is a byte index and OFFSET is in bytes.
+        const std::string lane = std::format("((g_lane & ~31u) | ((({} + {}u) >> 2u) & 31u))", address, offset);
+        WriteVector(vdst, std::format("ReadLane({}, {})", Vgpr(data0), lane));
+        return;
+    }
+    if (name == "ds_permute_b32")
+    {
+        // Forward permute (scatter): each active source lane writes its value
+        // to the addressed lane in the same 32-lane half-wave. Inactive sources
+        // leave the temporary slot zero. If multiple lanes target one slot,
+        // the ISA leaves the winning writer unspecified; this loop selects the
+        // highest-numbered active source lane deterministically.
+        Line("{ uint permuteResult = 0u;");
+        m_indent += 4;
+        Line("[unroll] for (uint sourceIndex = 0u; sourceIndex < 32u; ++sourceIndex)");
+        Line("{");
+        m_indent += 4;
+        Line("uint sourceLane = (g_lane & ~31u) | sourceIndex;");
+        Line("uint sourceMask = sourceLane < 32u ? ReadLane(exec_lo, sourceLane) : ReadLane(exec_hi, sourceLane);");
+        Line("if ((sourceMask & (1u << (sourceLane & 31u))) != 0u)");
+        Line("{");
+        m_indent += 4;
+        Line(std::format("uint targetLane = ((ReadLane({}, sourceLane) + {}u) >> 2u) & 31u;", address, offset));
+        Line(std::format("if (targetLane == (g_lane & 31u)) {{ permuteResult = ReadLane({}, sourceLane); }}",
+                         Vgpr(data0)));
+        m_indent -= 4;
+        Line("}");
+        m_indent -= 4;
+        Line("}");
+        WriteVector(vdst, "permuteResult");
+        m_indent -= 4;
+        Line("}");
         return;
     }
     if (m_options.Stage != ShaderStage::Compute)
@@ -1857,18 +1891,62 @@ void Translator::EmitDs(const Decoded& decoded)
         WriteVector(vdst + 1, "b");
         Line("}");
     }
-    else if (name == "ds_read_u16" || name == "ds_read_u16_d16_hi")
+    else if (name == "ds_read_u8" || name == "ds_read_i8" || name == "ds_read_i16" || name == "ds_read_u16" ||
+             name == "ds_read_u8_d16" || name == "ds_read_u8_d16_hi" || name == "ds_read_i8_d16" ||
+             name == "ds_read_i8_d16_hi" || name == "ds_read_u16_d16" || name == "ds_read_u16_d16_hi")
     {
-        const auto half = std::format("(({} >> ((({} + {}u) & 2u) * 8u)) & 0xFFFFu)", at(offset), address, offset);
-        // d16_hi: into the high half, keeping the low.
-        WriteVector(vdst, name == "ds_read_u16" ? half : std::format("({} & 0xFFFFu) | ({} << 16)", Vgpr(vdst), half));
+        const bool packedD16 = name.ends_with("_d16") || name.ends_with("_d16_hi");
+        const bool highHalf = name.ends_with("_hi");
+        const bool byteRead = name == "ds_read_u8" || name == "ds_read_i8" || name.starts_with("ds_read_u8_d16") ||
+                              name.starts_with("ds_read_i8_d16");
+        const bool signedRead = name == "ds_read_i8" || name == "ds_read_i16" || name.starts_with("ds_read_i8_d16");
+        const auto raw = byteRead
+                             ? std::format("(({} >> ((({} + {}u) & 3u) * 8u)) & 0xFFu)", at(offset), address, offset)
+                             : std::format("(({} >> ((({} + {}u) & 2u) * 8u)) & 0xFFFFu)", at(offset), address, offset);
+        std::string value = raw;
+        if (signedRead)
+        {
+            value = byteRead ? std::format("uint(int({} << 24u) >> 24)", raw)
+                             : std::format("uint(int({} << 16u) >> 16)", raw);
+        }
+        if (packedD16)
+        {
+            // D16 variants update only the selected 16-bit half of the destination VGPR.
+            const auto merged = highHalf ? std::format("({} & 0xFFFFu) | (({} & 0xFFFFu) << 16u)", Vgpr(vdst), value)
+                                         : std::format("({} & 0xFFFF0000u) | ({} & 0xFFFFu)", Vgpr(vdst), value);
+            WriteVector(vdst, merged);
+        }
+        else
+        {
+            WriteVector(vdst, value);
+        }
     }
-    else if (name == "ds_write_b16" || name == "ds_write_b16_d16_hi")
+    else if (name == "ds_write_b8" || name == "ds_write_b8_d16_hi" || name == "ds_write_b16" ||
+             name == "ds_write_b16_d16_hi")
     {
-        const auto data = name == "ds_write_b16" ? Vgpr(data0) : std::format("({} >> 16)", Vgpr(data0));
-        Line(std::format("if (act) {{ uint s = (({} + {}u) & 2u) * 8u; InterlockedAnd({}, ~(0xFFFFu << s)); "
-                         "InterlockedOr({}, ({} & 0xFFFFu) << s); }}",
-                         address, offset, at(offset), at(offset), data));
+        // LDS is represented as 32-bit words. Update a subword with one CAS loop:
+        // separate atomic AND/OR operations can overwrite a neighboring lane's byte/halfword.
+        const bool byte = name == "ds_write_b8" || name == "ds_write_b8_d16_hi";
+        const std::string_view valueMask = byte ? "0xFF" : "0xFFFF";
+        const std::string shift = byte ? std::format("((({} + {}u) & 3u) * 8u)", address, offset)
+                                       : std::format("((({} + {}u) & 2u) * 8u)", address, offset);
+        const std::string data = [&]
+        {
+            if (name == "ds_write_b8_d16_hi")
+            {
+                return std::format("({} >> 16u)", Vgpr(data0));
+            }
+            if (name == "ds_write_b16_d16_hi")
+            {
+                return std::format("({} >> 16)", Vgpr(data0));
+            }
+            return Vgpr(data0);
+        }();
+        Line(std::format("if (act) {{ uint s = {}; uint mask = ({}u << s); uint data = ({} & {}u) << s; "
+                         "uint seen = {}; [loop] for (;;) {{ uint prior; "
+                         "InterlockedCompareExchange({}, seen, (seen & ~mask) | data, prior); "
+                         "if (prior == seen) {{ break; }} seen = prior; }} }}",
+                         shift, valueMask, data, valueMask, at(offset), at(offset)));
     }
     else if (name.starts_with("ds_max_i32") || name.starts_with("ds_min_i32") || name.starts_with("ds_max_rtn_i32") ||
              name.starts_with("ds_min_rtn_i32"))
@@ -1879,26 +1957,106 @@ void Translator::EmitDs(const Decoded& decoded)
                          "InterlockedCompareExchange({}, seen, uint({}(int(seen), int({}))), prior); "
                          "if (prior == seen) {{ break; }} seen = prior; }} o = seen; }}",
                          at(offset), at(offset), pick, Vgpr(data0)));
-        if (name.find("_rtn") != std::string_view::npos)
+        WriteVector(vdst, "o");
+        Line("}");
+    }
+    else if (name == "ds_wrap_rtn_b32")
+    {
+        // Atomic ring-buffer wrap: return the old value, then subtract data0
+        // when possible or add data1 when the subtraction would underflow.
+        // Use a compare-exchange loop because HLSL has no equivalent LDS atomic.
+        Line(std::format("{{ uint o = 0u; if (act) {{ uint seen = {}; [loop] for (;;) {{ uint next = seen >= {} ? seen "
+                         "- {} : seen + {}; "
+                         "uint prior; InterlockedCompareExchange({}, seen, next, prior); if (prior == seen) {{ break; "
+                         "}} seen = prior; }} "
+                         "o = seen; }}",
+                         at(offset), Vgpr(data0), Vgpr(data0), Vgpr(data1), at(offset)));
+        WriteVector(vdst, "o");
+        Line("}");
+    }
+    else if (name == "ds_add_rtn_f32")
+    {
+        // Implement the LDS floating-point atomic with a compare-exchange loop,
+        // preserving the pre-operation value returned by the RTN instruction.
+        Line(std::format("{{ uint o = 0u; if (act) {{ uint seen = {}; [loop] for (;;) {{ "
+                         "uint next = asuint(asfloat(seen) + asfloat({})); uint prior; "
+                         "InterlockedCompareExchange({}, seen, next, prior); "
+                         "if (prior == seen) {{ break; }} seen = prior; }} o = seen; }}",
+                         at(offset), Vgpr(data0), at(offset)));
+        WriteVector(vdst, "o");
+        Line("}");
+    }
+    else if (name == "ds_sub_u32" || name == "ds_sub_rtn_u32")
+    {
+        // Unsigned atomic subtraction is modulo 2^32; adding its two's-complement
+        // negation performs the operation atomically and returns the old word.
+        Line(std::format("{{ uint o = 0u; if (act) {{ InterlockedAdd({}, 0u - {}, o); }}", at(offset), Vgpr(data0)));
+        if (name == "ds_sub_rtn_u32")
         {
             WriteVector(vdst, "o");
         }
         Line("}");
     }
-    else if (name == "ds_cmpst_rtn_b32")
+    else if (name == "ds_rsub_u32" || name == "ds_rsub_rtn_u32" || name == "ds_inc_u32" || name == "ds_inc_rtn_u32" ||
+             name == "ds_dec_u32" || name == "ds_dec_rtn_u32")
+    {
+        const bool returns = name.ends_with("_rtn_u32");
+        const std::string data = Vgpr(data0);
+        std::string next;
+        if (name.starts_with("ds_rsub"))
+        {
+            next = std::format("({} - seen)", data);
+        }
+        else if (name.starts_with("ds_inc"))
+        {
+            next = std::format("(seen >= {} ? 0u : seen + 1u)", data);
+        }
+        else
+        {
+            next = std::format("(seen == 0u || seen > {} ? {} : seen - 1u)", data, data);
+        }
+        Line(std::format("{{ uint o = 0u; if (act) {{ uint seen = {}; [loop] for (;;) {{ uint next = {}; uint prior; "
+                         "InterlockedCompareExchange({}, seen, next, prior); if (prior == seen) {{ break; }} seen = "
+                         "prior; }} o = seen; }}",
+                         at(offset), next, at(offset)));
+        if (returns)
+        {
+            WriteVector(vdst, "o");
+        }
+        Line("}");
+    }
+    else if (name == "ds_mskor_b32" || name == "ds_mskor_rtn_b32")
+    {
+        // The mask clears selected bits before DATA1 supplies their replacement.
+        // Only the _rtn form has a destination operand in GFX10 assembler syntax.
+        Line(std::format("{{ uint o = 0u; if (act) {{ uint seen = {}; [loop] for (;;) {{ uint prior; "
+                         "InterlockedCompareExchange({}, seen, (seen & ~{}) | {}, prior); "
+                         "if (prior == seen) {{ break; }} seen = prior; }} o = seen; }}",
+                         at(offset), at(offset), Vgpr(data0), Vgpr(data1)));
+        if (name == "ds_mskor_rtn_b32")
+        {
+            WriteVector(vdst, "o");
+        }
+        Line("}");
+    }
+    else if (name == "ds_cmpst_b32" || name == "ds_cmpst_rtn_b32")
     {
         Line(std::format("{{ uint o = 0u; if (act) {{ InterlockedCompareExchange({}, {}, {}, o); }}", at(offset),
                          Vgpr(data0), Vgpr(data1)));
-        WriteVector(vdst, "o");
+        if (name == "ds_cmpst_rtn_b32")
+        {
+            WriteVector(vdst, "o");
+        }
         Line("}");
     }
     else
     {
         std::string key(name.substr(3));
-        const bool returns = key.find("_rtn") != std::string::npos;
+        const auto rtn = key.find("_rtn");
+        const bool returns = rtn != std::string::npos;
         if (returns)
         {
-            key.erase(key.find("_rtn"), 4);
+            key.erase(rtn, 4);
         }
         const auto atomic = kAtomics.find(key);
         if (atomic == kAtomics.end())

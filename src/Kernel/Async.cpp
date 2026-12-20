@@ -34,6 +34,11 @@ struct AsyncCall
     uint32_t WorkInFlight = 0;
     bool Associated = true; // The result hasn't been taken (or there's none).
     bool CleanedUp = false;
+    AsyncBlock* CompletionBlock = nullptr;
+    AsyncCompletionRoutine* CompletionCallback = nullptr;
+    TaskQueueHandle CompletionQueue = nullptr; // Keeps the completion port alive until dispatch.
+    bool CompletionPending = false;
+    bool CompletionDispatched = false;
 };
 
 // What a finished call leaves in AsyncBlock::Internal.
@@ -114,63 +119,107 @@ void CleanupIfDone(AsyncBlock* block, AsyncCall& call)
     TaskQueueCloseHandle(std::exchange(call.Queue, nullptr));
 }
 
-void CompleteCall(AsyncBlock* block, AsyncCall& call, int32_t result, size_t size)
+// Completion ports may use Immediate dispatch. Never let an inline completion
+// callback run while a DoWork callback still holds the caller-owned AsyncBlock*.
+void DispatchCompletionIfReady(const std::shared_ptr<AsyncCall>& call)
 {
-    if (block == nullptr)
-    {
-        return;
-    }
     AsyncCompletionRoutine* callback = nullptr;
-    bool associated = false;
+    AsyncBlock* block = nullptr;
     TaskQueueHandle queue = nullptr;
     {
-        const std::scoped_lock lock(call.Mutex);
-        if (call.Status != kPending)
+        const std::scoped_lock lock(call->Mutex);
+        if (!call->CompletionPending || call->CompletionDispatched || call->WorkInFlight != 0)
         {
             return;
         }
-        call.Status = result;
-        call.ResultSize = result >= 0 ? size : 0;
-        call.Associated = call.ResultSize != 0;
-        associated = call.Associated;
-        // Read before anyone can see the call finished: the block may be freed after that.
-        callback = block->Callback;
-        std::ignore = TaskQueueDuplicateHandle(call.Queue, &queue);
-        WriteFinal(*block, call.Status, call.ResultSize);
+        call->CompletionPending = false;
+        call->CompletionDispatched = true;
+        callback = std::exchange(call->CompletionCallback, nullptr);
+        block = std::exchange(call->CompletionBlock, nullptr);
+        queue = std::exchange(call->CompletionQueue, nullptr);
+    }
+
+    if (callback == nullptr)
+    {
+        TaskQueueCloseHandle(queue);
+        return;
+    }
+
+    struct Completion
+    {
+        AsyncCompletionRoutine* Callback;
+        AsyncBlock* Block;
+        std::shared_ptr<AsyncCall> Call; // Keep provider state alive through the user callback.
+    };
+    const auto invoke = [](void* context, bool /*canceled*/) noexcept
+    {
+        const std::unique_ptr<Completion> owned(static_cast<Completion*>(context));
+        if (owned)
+        {
+            owned->Callback(owned->Block); // Runs even for a terminated queue.
+        }
+    };
+
+    std::unique_ptr<Completion> completion;
+    try
+    {
+        completion = std::make_unique<Completion>(Completion{.Callback = callback, .Block = block, .Call = call});
+    }
+    catch (...)
+    {
+        // The callback still has to be delivered. At this point no work item
+        // can use the AsyncBlock, so inline fallback is safe.
+        callback(block);
+        TaskQueueCloseHandle(queue);
+        return;
+    }
+
+    if (queue != nullptr && TaskQueueSubmitCallback(queue, TaskQueuePort::Completion, completion.get(), invoke) == kOk)
+    {
+        std::ignore = completion.release();
+    }
+    else
+    {
+        callback(block);
+    }
+    TaskQueueCloseHandle(queue);
+}
+
+void CompleteCall(AsyncBlock* block, const std::shared_ptr<AsyncCall>& call, int32_t result, size_t size)
+{
+    if (block == nullptr || call == nullptr)
+    {
+        return;
+    }
+    bool associated = false;
+    {
+        const std::scoped_lock lock(call->Mutex);
+        if (call->Status != kPending)
+        {
+            return;
+        }
+        call->Status = result;
+        call->ResultSize = result >= 0 ? size : 0;
+        call->Associated = call->ResultSize != 0;
+        associated = call->Associated;
+        // Capture the callback and retain its completion port before cleanup can
+        // close the call's queue handle. Dispatch is deferred until work drains.
+        call->CompletionBlock = block;
+        call->CompletionCallback = block->Callback;
+        call->CompletionPending = call->CompletionCallback != nullptr;
+        if (call->CompletionPending)
+        {
+            std::ignore = TaskQueueDuplicateHandle(call->Queue, &call->CompletionQueue);
+        }
+        WriteFinal(*block, call->Status, call->ResultSize);
     }
     if (!associated)
     {
-        Forget(block, call);
+        Forget(block, *call);
     }
-    call.Done.notify_all();
-    CleanupIfDone(block, call);
-
-    if (callback != nullptr)
-    {
-        struct Completion
-        {
-            AsyncCompletionRoutine* Callback;
-            AsyncBlock* Block;
-        };
-        auto completion = std::make_unique<Completion>(Completion{.Callback = callback, .Block = block});
-        const auto invoke = [](void* context, bool /*canceled*/) noexcept
-        {
-            const std::unique_ptr<Completion> owned(static_cast<Completion*>(context));
-            if (owned)
-            {
-                owned->Callback(owned->Block); // Runs even for a terminated queue.
-            }
-        };
-        if (TaskQueueSubmitCallback(queue, TaskQueuePort::Completion, completion.get(), invoke) == kOk)
-        {
-            std::ignore = completion.release();
-        }
-        else
-        {
-            callback(block);
-        }
-    }
-    TaskQueueCloseHandle(queue);
+    call->Done.notify_all();
+    CleanupIfDone(block, *call);
+    DispatchCompletionIfReady(call);
 }
 
 int32_t Guarded(auto&& function) noexcept
@@ -213,7 +262,7 @@ void RunWork(void* context, bool canceled) noexcept
             }
             if (canceled)
             {
-                CompleteCall(item->Block, call, kAbort, 0);
+                CompleteCall(item->Block, item->Call, kAbort, 0);
             }
             else if (pending)
             {
@@ -221,7 +270,7 @@ void RunWork(void* context, bool canceled) noexcept
                 const int32_t result = call.Provider(AsyncOp::DoWork, &data);
                 if (result != kPending)
                 {
-                    CompleteCall(item->Block, call, result, 0); // Ignored if the provider completed it.
+                    CompleteCall(item->Block, item->Call, result, 0); // Ignored if the provider completed it.
                 }
             }
             {
@@ -229,6 +278,7 @@ void RunWork(void* context, bool canceled) noexcept
                 --call.WorkInFlight;
             }
             CleanupIfDone(item->Block, call);
+            DispatchCompletionIfReady(item->Call);
             return kOk;
         });
 }
@@ -347,7 +397,7 @@ void AsyncComplete(AsyncBlock* asyncBlock, int32_t result, size_t requiredBuffer
         {
             if (auto call = Find(asyncBlock))
             {
-                CompleteCall(asyncBlock, *call, result, requiredBufferSize);
+                CompleteCall(asyncBlock, call, result, requiredBufferSize);
             }
             return kOk;
         });
@@ -481,7 +531,7 @@ void AsyncCancel(AsyncBlock* asyncBlock) noexcept
             }
             const auto data = DataFor(asyncBlock, *call);
             std::ignore = call->Provider(AsyncOp::Cancel, &data);
-            CompleteCall(asyncBlock, *call, kAbort, 0); // Unless the provider completed it already.
+            CompleteCall(asyncBlock, call, kAbort, 0); // Unless the provider completed it already.
             return kOk;
         });
 }
