@@ -126,6 +126,23 @@ TEST_CASE("Compute shaders share LDS and wait at barriers", "[graphics][shaders]
     CHECK(hlsl.Source.find("GroupMemoryBarrierWithGroupSync") != std::string::npos);
 }
 
+TEST_CASE("DS unsigned subtraction is atomic and returns the prior value only for rtn", "[graphics][shaders][rdna2]")
+{
+    Program program;
+    // DS address/data fields are raw 8-bit VGPR indices, unlike VOP source codes.
+    program.Ds("ds_sub_u32", 3, 1, 2, 0, 4)
+        .Ds("ds_sub_rtn_u32", 4, 1, 5, 0, 8);
+    const auto hlsl = Translate(Ended(program), ShaderStage::Compute, {8, 1, 1});
+
+    CHECK(hlsl.Source.find("InterlockedAdd") != std::string::npos);
+    CHECK(hlsl.Source.find("0u - v2") != std::string::npos);
+    CHECK(hlsl.Source.find("0u - v5") != std::string::npos);
+    CHECK(hlsl.Source.find("0u - v2") != std::string::npos);
+    CHECK(hlsl.Source.find("0u - v5") != std::string::npos);
+    CHECK(hlsl.Source.find("v4 = (act) ? (o) : v4;") != std::string::npos);
+    CHECK(hlsl.Source.find("v3 = (act) ? (o) : v3;") == std::string::npos);
+}
+
 TEST_CASE("Vertex and pixel interfaces translate", "[graphics][shaders][rdna2]")
 {
     const auto vertex = Translate(FullScreenVertexShader(), ShaderStage::Vertex);

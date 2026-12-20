@@ -1885,6 +1885,18 @@ void Translator::EmitDs(const Decoded& decoded)
         }
         Line("}");
     }
+    else if (name == "ds_sub_u32" || name == "ds_sub_rtn_u32")
+    {
+        // Unsigned atomic subtraction is modulo 2^32; adding the two's-complement
+        // negation preserves the operation's atomicity and returns the old word.
+        Line(std::format("{{ uint o = 0u; if (act) {{ InterlockedAdd({}, 0u - {}, o); }}", at(offset),
+                         Vgpr(data0)));
+        if (name == "ds_sub_rtn_u32")
+        {
+            WriteVector(vdst, "o");
+        }
+        Line("}");
+    }
     else if (name == "ds_cmpst_rtn_b32")
     {
         Line(std::format("{{ uint o = 0u; if (act) {{ InterlockedCompareExchange({}, {}, {}, o); }}", at(offset),
