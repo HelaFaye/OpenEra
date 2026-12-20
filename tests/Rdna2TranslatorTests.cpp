@@ -126,6 +126,27 @@ TEST_CASE("Compute shaders share LDS and wait at barriers", "[graphics][shaders]
     CHECK(hlsl.Source.find("GroupMemoryBarrierWithGroupSync") != std::string::npos);
 }
 
+TEST_CASE("Subword LDS stores use atomic masked updates", "[graphics][shaders][rdna2]")
+{
+    Program program;
+    // DS address/data fields are raw 8-bit VGPR indices, unlike VOP source codes.
+    program.Ds("ds_write_b8", 0, 1, 2, 0, 1)
+        .Ds("ds_write_b16", 0, 3, 4, 0, 2)
+        .Ds("ds_write_b16_d16_hi", 0, 5, 6, 0, 6);
+    const auto hlsl = Translate(Ended(program), ShaderStage::Compute, {8, 1, 1});
+
+    CHECK(hlsl.Source.find("uint data = (v2 & 255u) << s") != std::string::npos);
+    CHECK(hlsl.Source.find("uint data = (v4 & 65535u) << s") != std::string::npos);
+    CHECK(hlsl.Source.find("(v6 >> 16)") != std::string::npos);
+    CHECK(hlsl.Source.find("uint mask = (255u << s)") != std::string::npos);
+    CHECK(hlsl.Source.find("uint mask = (65535u << s)") != std::string::npos);
+    CHECK(hlsl.Source.find("(seen & ~mask) | data") != std::string::npos);
+    CHECK(hlsl.Source.find("InterlockedCompareExchange") != std::string::npos);
+    CHECK(hlsl.Source.find("InterlockedAnd") == std::string::npos);
+    CHECK(hlsl.Source.find("InterlockedOr") == std::string::npos);
+    CHECK(hlsl.Source.find("(v6 >> 16)") != std::string::npos);
+}
+
 TEST_CASE("Vertex and pixel interfaces translate", "[graphics][shaders][rdna2]")
 {
     const auto vertex = Translate(FullScreenVertexShader(), ShaderStage::Vertex);
