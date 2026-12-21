@@ -212,12 +212,15 @@ void AccessStats::RegisterMemoryLocked(uintptr_t base, uint64_t size, std::strin
         return;
     }
     InvalidateMemoryLocked(base, size);
-    m_storage->Origins.insert_or_assign(base, Origin{.Base = base,
-                                            .Size = size,
-                                            .Source = std::string(source),
-                                            .SourceOffset = sourceOffset,
-                                            .SourceBytes = sourceBytes,
-                                            .Exact = exact && size == sourceBytes});
+    Origin origin{
+        .Base = base,
+        .Size = size,
+        .Source = std::string(source),
+        .SourceOffset = sourceOffset,
+        .SourceBytes = sourceBytes,
+        .Exact = exact && size == sourceBytes,
+    };
+    m_storage->Origins.insert_or_assign(base, std::move(origin));
 }
 
 void AccessStats::RegisterFileBackedMemory(const void* base, uint64_t size, std::string_view source,
@@ -420,15 +423,17 @@ std::string AccessStats::FormatReport() const
     report += std::to_string(rangeCount);
     report += " of ";
     report += std::to_string(snapshot.Ranges.size());
-    report += " (highest request counts first)\\r\\n";
+    report += " (highest request counts first)\r\n";
     if (rangeCount < snapshot.Ranges.size())
     {
         report += "Omitted range rows: ";
         report += std::to_string(snapshot.Ranges.size() - rangeCount);
-        report += "; this report is incomplete.\\r\\n";
+        report += "; this report is incomplete.\r\n";
     }
-    report += "Duration is source-operation time and may repeat across touched buckets; it is not device latency.\\r\\n";
-    report += "Address-only offsets are process virtual addresses, not file offsets; keep reports local.\\r\\n";
+    report += "Duration is source-operation time and may repeat across touched buckets; "
+              "it is not device latency.\r\n";
+    report += "Address-only offsets are process virtual addresses, not file offsets; "
+              "keep reports local.\r\n";
     for (size_t index = 0; index < rangeCount; ++index)
     {
         const auto& range = snapshot.Ranges.at(index);
