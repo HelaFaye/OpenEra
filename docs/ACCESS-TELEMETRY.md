@@ -16,7 +16,7 @@ Collection is opt-in. Set `diagnostics.access_stats = true` in the user's `opene
 - Memory destinations registered with their source origin. One-to-one copies retain exact source-offset attribution. Decompressed or otherwise transformed destinations retain only a `source-span` attribution.
 - Explicit memory-source requests can be mapped back through tracked destinations to their source archive ranges. Unmapped memory sources are reported as `address-only`.
 
-The 64 KiB bucket is a prioritization/reporting granularity. It does not claim that a request accessed every byte in the bucket.
+The 64 KiB bucket is a prioritization/reporting granularity. It does not claim that a request accessed every byte in the bucket. Exact file-backed ranges report touched buckets. Approximate `source-span` mappings and `address-only` ranges retain their starting offset/address and complete `extent bytes`; they are not split into invented byte-accurate subranges.
 
 ## Important limits
 
