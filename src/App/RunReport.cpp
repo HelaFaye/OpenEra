@@ -251,7 +251,7 @@ void FinishRunReport(std::string_view status) noexcept
                 return;
             }
             report.Running = false;
-            // Drain in-flight collectors before writing the immutable final snapshot.
+            // Stop and drain in-flight collector calls before taking the final snapshot.
             Kernel::AccessStats::Instance().SetEnabled(false);
             WriteLocked(report, status);
             report.CollectAccessStats = false;
