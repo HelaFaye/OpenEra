@@ -26,6 +26,12 @@ Durations are time spent performing the measured source operation in the DirectS
 
 A `source-span` is intentionally approximate: decompression and size-changing transformations do not provide a one-to-one mapping from destination addresses to source offsets. OpenEra must never label those offsets exact.
 
+## Report completeness and address handling
+
+The human-readable report shows at most 128 ranges, ordered by request count. It now states the number shown, the total number recorded, and how many rows were omitted. When the total exceeds 128, the report is still incomplete; do not treat it as a full profile or use it as the sole input to a repack decision.
+
+For `address-only` rows, the `offset` is a process virtual address, not a source-file offset. It cannot be mapped to an archive entry and is sensitive process metadata. Keep the raw report local and never upload or publish it. The report also states that a single source operation touching multiple buckets can contribute its full duration to each bucket; do not sum those row durations as total or device I/O time.
+
 ## Data handling
 
 No file contents are captured. Paths are title-relative when they refer to the active title file system; external paths use a generic marker. Offsets, filenames, frequency and timing are still potentially sensitive game-derived metadata.
