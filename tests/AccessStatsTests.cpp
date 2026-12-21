@@ -74,7 +74,7 @@ TEST_CASE("Memory-origin copies preserve exactness only for equal-sized untransf
 
     const auto snapshot = stats.Snapshot();
     REQUIRE(snapshot.Ranges.size() == 1);
-    CHECK(snapshot.Ranges.at(0).Offset == 0xA000);
+    CHECK(snapshot.Ranges.at(0).Offset == 0); // 64 KiB bucket containing source offset 0xA000.
     CHECK(snapshot.Ranges.at(0).Precision == AccessPrecision::Exact);
     CHECK(snapshot.Ranges.at(0).MemoryBytes == 0x100);
 }
