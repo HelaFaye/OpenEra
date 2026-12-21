@@ -40,7 +40,7 @@ A `source_span` is intentionally approximate: decompression and size-changing tr
 
 ## Final snapshot semantics
 
-At report finish, OpenEra disables access collection before generating the final access reports. Disabling the collector takes the same mutex used by recorder calls, so a recorder already in flight completes before the disable operation returns; later worker calls re-check the disabled state and cannot change counters or provenance. A separate per-run report flag preserves the request to emit the final files after collection is disabled. The final report therefore reflects a frozen snapshot rather than a race with late worker reads. Synthetic report tests verify that post-finish calls do not change either access file.
+At report finish, OpenEra disables new access operations and drains every DirectStorage request already executing before generating the final access reports. `Execute()` holds a move-only `OperationScope` from before the source read through its file/memory counters and provenance registration/copy. Disabling the collector prevents new scopes, then waits for the active-scope count to reach zero; an operation already holding a scope may finish recording even after the enabled flag is cleared. Only after that drain are memory-origin mappings cleared and the final report snapshot written. Calls made after the drain, without a valid in-flight scope, cannot mutate the report. A synthetic concurrency test holds an operation across finalization and verifies that its file read, origin registration and correlated memory read are all present in the final snapshot, while a later operation is rejected.
 
 ## Data handling
 
