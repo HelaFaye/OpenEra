@@ -34,6 +34,10 @@ Durations are time spent performing the measured source operation in the DirectS
 
 A `source_span` is intentionally approximate: decompression and size-changing transformations do not provide a one-to-one mapping from destination addresses to source offsets. OpenEra must never label those offsets exact.
 
+## Final snapshot semantics
+
+At report finish, OpenEra disables access collection before generating the final access reports. Disabling the collector takes the same mutex used by recorder calls, so a recorder already in flight completes before the disable operation returns; later worker calls re-check the disabled state and cannot change counters or provenance. A separate per-run report flag preserves the request to emit the final files after collection is disabled. The final report therefore reflects a frozen snapshot rather than a race with late worker reads. Synthetic report tests verify that post-finish calls do not change either access file.
+
 ## Data handling
 
 No file contents are captured. Paths, offsets, frequencies and timing are still potentially sensitive game-derived metadata. Although JSON redacts process addresses, it is not automatically safe to share.
