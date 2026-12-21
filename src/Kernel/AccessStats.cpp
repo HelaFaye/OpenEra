@@ -310,10 +310,10 @@ std::string AccessStats::FormatReport() const
     const auto snapshot = Snapshot();
     std::string report = std::format(
         "Access telemetry (64 KiB bins; DirectStorage reads and explicit memory-source reads only; "
-        "not arbitrary CPU/GPU load counts)\\r\\n"
-        "File reads: {} requests, {} bytes\\r\\n"
-        "Memory-source reads: {} requests, {} bytes ({} unattributed)\\r\\n"
-        "Ranges: source | offset | precision | file requests/bytes | memory requests/bytes | duration ns\\r\\n",
+        "not arbitrary CPU/GPU load counts)\r\n"
+        "File reads: {} requests, {} bytes\r\n"
+        "Memory-source reads: {} requests, {} bytes ({} unattributed)\r\n"
+        "Ranges: source | offset | precision | file requests/bytes | memory requests/bytes | duration ns\r\n",
         snapshot.FileRequests, snapshot.FileBytes, snapshot.MemoryRequests, snapshot.MemoryBytes,
         snapshot.UnattributedMemoryRequests);
 
@@ -323,15 +323,26 @@ std::string AccessStats::FormatReport() const
     {
         const auto& range = snapshot.Ranges.at(index);
         report += range.Source;
-        report += std::format(" | {:#x} | {} | {}/{} | {}/{} | {}\\r\\n", range.Offset,
-                              PrecisionName(range.Precision), range.FileRequests, range.FileBytes,
-                              range.MemoryRequests, range.MemoryBytes, range.DurationNs);
+        report += " | ";
+        report += std::format("{:#x}", range.Offset);
+        report += " | ";
+        report += PrecisionName(range.Precision);
+        report += " | ";
+        report += std::to_string(range.FileRequests);
+        report += "/";
+        report += std::to_string(range.FileBytes);
+        report += " | ";
+        report += std::to_string(range.MemoryRequests);
+        report += "/";
+        report += std::to_string(range.MemoryBytes);
+        report += " | ";
+        report += std::to_string(range.DurationNs);
+        report += "\r\n";
     }
     if (snapshot.Ranges.empty())
     {
-        report += "no access events recorded\\r\\n";
+        report += "no access events recorded\r\n";
     }
     return report;
-}
 }
 } // namespace OpenEra::Kernel
