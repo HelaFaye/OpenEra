@@ -26,6 +26,10 @@ The JSON export redacts process addresses. For an `address_only` range, `source_
 
 The JSON paths are UTF-8. Title-relative sources are identified by opaque per-report source IDs. Files outside the title root are represented by a generic `outside_title` scope with a null path; unknown sources also have a null path.
 
+## Allocation lifetime invalidation
+
+Memory provenance is invalidated after successful VirtualFree operations. For MEM_RELEASE, and for MEM_DECOMMIT with a zero byte count (which decommits the complete reservation), the shim queries and invalidates the full allocation range rather than only the base pointer. This includes provenance registered at interior destination addresses. Partial decommits invalidate only the requested region. Synthetic shim tests exercise both full-release and full-decommit behavior.
+
 ## Important measurement limits
 
 This is not a general memory-access profiler. It does **not** count arbitrary CPU loads/stores or GPU shader memory operations, and it does not observe every Win32 or C runtime file read. It counts the DirectStorage source operations routed through OpenEra's current DirectStorage implementation, plus memory-origin correlations that implementation can establish.
