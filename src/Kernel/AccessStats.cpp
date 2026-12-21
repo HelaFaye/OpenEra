@@ -4,6 +4,7 @@
 #include <bit>
 #include <format>
 #include <limits>
+#include <span>
 #include <tuple>
 #include <utility>
 
@@ -287,7 +288,7 @@ std::string AccessStats::FormatReport() const
 {
     const auto snapshot = Snapshot();
     std::string report = std::format(
-        "Access telemetry (64 KiB bins; DirectStorage reads and explicit memory-source reads only)\r\n"
+        "Access telemetry (64 KiB bins; DirectStorage reads and explicit memory-source reads only; not arbitrary CPU/GPU load counts)\r\n"
         "File reads: {} requests, {} bytes\r\n"
         "Memory-source reads: {} requests, {} bytes ({} unattributed)\r\n"
         "Ranges: source | offset | precision | file requests/bytes | memory requests/bytes | duration ns\r\n",
