@@ -62,6 +62,8 @@ TEST_CASE("Access statistics are opt-in and can be enabled for an individual run
     stats.RecordFileRead("synthetic/fixture.rpf", 0x1000, 512, 10);
     CHECK(stats.Snapshot().FileRequests == 1);
     CHECK(stats.Snapshot().Ranges.size() == 1);
+    CHECK(stats.FormatReport().find("synthetic/fixture.rpf") != std::string::npos);
+    CHECK(stats.FormatJsonReport().find("synthetic/fixture.rpf") != std::string::npos);
     CHECK_FALSE(stats.IsEnabled());
 }
 
