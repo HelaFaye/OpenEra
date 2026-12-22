@@ -530,10 +530,10 @@ struct PerformanceOverlay::State
             lines.push_back(
                 {.Text = std::format(L"Frame  {:5.1f} ms  avg {:5.1f} ms", summary.CurrentMs, summary.AverageMs),
                  .Colour = kMuted});
-            lines.push_back({.Text = std::format(L"Frame  P50/P95/P99 {} / {} / {} ms  max {:5.1f} ms",
-                                                 std::format(L"{:5.1f}", summary.P50Ms), FormatPercentile(summary.P95Ms),
-                                                 FormatPercentile(summary.P99Ms), summary.MaxMs),
-                             .Colour = kMuted});
+            const std::wstring percentiles = std::format(
+                L"Frame  P50/P95/P99 {} / {} / {} ms  max {:5.1f} ms", std::format(L"{:5.1f}", summary.P50Ms),
+                FormatPercentile(summary.P95Ms), FormatPercentile(summary.P99Ms), summary.MaxMs);
+            lines.push_back({.Text = percentiles, .Colour = kMuted});
         }
         lines.push_back({.Text = {}, .Colour = kForeground}); // The graph goes here.
         lines.push_back({.Text = Now.Cpu ? std::format(L"CPU    {:5.1f}%  {} threads", *Now.Cpu, Now.Processors)
