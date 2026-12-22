@@ -44,6 +44,8 @@ At report finish, the collector rejects new access operations and drains DirectS
 
 The title-crash callback can finish a report on the same worker thread that owns an operation scope. To avoid waiting for that thread's own stack to unwind, finalization identifies scopes owned by the calling thread, drains all scopes on other threads, revokes the caller's unfinished scope(s), and increments the dropped-event count for them. This freezes the report as incomplete rather than deadlocking or allowing post-snapshot mutation. The scope is non-movable/thread-affine. Synthetic concurrency tests cover both cross-thread draining (including preserving file-read and provenance updates) and same-thread crash-style finalization.
 
+The per-thread active-scope map is allocated lazily inside `BeginOperation()`'s guarded path, so construction of the collector remains non-throwing. Each scope also carries a run generation. Freezing increments the generation after all other threads drain; re-enabling collection starts a new generation. A revoked scope therefore remains invalid even after a later run enables collection. Synthetic same-thread coverage verifies that a stale scope cannot record into the subsequent run, while a newly acquired scope can.
+
 ## Data handling
 
 No file contents are captured. Paths, offsets, frequencies and timing are still potentially sensitive game-derived metadata. Although JSON redacts process addresses, it is not automatically safe to share.
