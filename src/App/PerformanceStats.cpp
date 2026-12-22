@@ -60,7 +60,8 @@ std::optional<std::pair<std::wstring_view, size_t>> Field(std::wstring_view name
         // Nearest-rank quantile, indexing from the low end of the descending sort.
         const size_t quotient = sorted.size() / 100;
         const size_t remainder = sorted.size() % 100;
-        const size_t rank = std::max<size_t>(1, quotient * percent + (remainder * percent + 99) / 100);
+        const size_t partialRank = ((remainder * percent) + 99) / 100;
+        const size_t rank = std::max<size_t>(1, (quotient * percent) + partialRank);
         return sorted.at(sorted.size() - rank);
     };
     summary.P50Ms = percentile(50);
