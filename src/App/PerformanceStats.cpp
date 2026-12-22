@@ -54,6 +54,25 @@ std::optional<std::pair<std::wstring_view, size_t>> Field(std::wstring_view name
 
     std::vector<double> sorted(frameMs.begin(), frameMs.end());
     std::ranges::sort(sorted, std::greater{});
+    summary.MaxMs = sorted.front();
+    const auto percentile = [&sorted](size_t percent)
+    {
+        // Nearest-rank quantile, indexing from the low end of the descending sort.
+        const size_t quotient = sorted.size() / 100;
+        const size_t remainder = sorted.size() % 100;
+        const size_t partialRank = ((remainder * percent) + 99) / 100;
+        const size_t rank = std::max<size_t>(1, (quotient * percent) + partialRank);
+        return sorted.at(sorted.size() - rank);
+    };
+    summary.P50Ms = percentile(50);
+    if (sorted.size() >= 20)
+    {
+        summary.P95Ms = percentile(95);
+    }
+    if (sorted.size() >= 100)
+    {
+        summary.P99Ms = percentile(99);
+    }
     const auto slowest = std::max<size_t>(1, (sorted.size() + 99) / 100);
     const double slowTotal =
         std::accumulate(sorted.begin(), std::next(sorted.begin(), static_cast<std::ptrdiff_t>(slowest)), 0.0);
