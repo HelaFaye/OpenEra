@@ -521,9 +521,9 @@ struct PerformanceOverlay::State
             lines.push_back(
                 {.Text = std::format(L"Frame  {:5.1f} ms  avg {:5.1f} ms", summary.CurrentMs, summary.AverageMs),
                  .Colour = kMuted});
-            const auto showPercentile = [](std::optional<double> value)
-            {
-                return value ? std::format(L"{:5.1f}", *value) : std::wstring(L"  n/a");
+            const auto showPercentile = [](std::optional<double> value) {
+                return value ? std::format(L"{:5.1f}", *value)
+                             : std::wstring(L"  n/a");
             };
             lines.push_back({.Text = std::format(L"Frame  P50/P95/P99 {} / {} / {} ms  max {:5.1f} ms",
                                                  std::format(L"{:5.1f}", summary.P50Ms), showPercentile(summary.P95Ms),
