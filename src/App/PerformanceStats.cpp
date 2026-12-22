@@ -61,7 +61,7 @@ std::optional<std::pair<std::wstring_view, size_t>> Field(std::wstring_view name
         const size_t quotient = sorted.size() / 100;
         const size_t remainder = sorted.size() % 100;
         const size_t rank = std::max<size_t>(1, quotient * percent + (remainder * percent + 99) / 100);
-        return sorted[sorted.size() - rank];
+        return sorted.at(sorted.size() - rank);
     };
     summary.P50Ms = percentile(50);
     if (sorted.size() >= 20)
