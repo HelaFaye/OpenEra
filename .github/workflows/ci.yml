@@ -87,12 +87,6 @@ jobs:
           clang-format --version
           clang-tidy --version
 
-      - name: Temporary clang-format patch diagnostic
-        shell: pwsh
-        run: |
-          clang-format -i src/Kernel/StorageShims.cpp tests/AccessStatsTests.cpp
-          git diff --unified=2 -- src/Kernel/StorageShims.cpp tests/AccessStatsTests.cpp
-
       - name: clang-format
         shell: pwsh
         run: |
