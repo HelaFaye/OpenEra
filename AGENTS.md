@@ -12,3 +12,7 @@
 
 - Use CI for lightweight tasks and tests: the format, build, CTest, clang-tidy and compatibility-doc checks in `.github/workflows/ci.yml`. Run heavy work locally: long builds, GPU suites, benchmarks and title runs.
 - Verify the exact head and read failed job logs. A queued, skipped or unstarted job is not a pass.
+
+## Branches
+
+- Name a branch `<kind>/<topic>-<YYYYMMDD>` for what it changes, with the date it was started: `feat/`, `fix/`, `test/`, `docs/`, `design/` (proposals), `ci/` or `integration/` (branches that combine others). For example `fix/rdna2-cvt-rpi-exact-half-20261222`. Do not name one after a session, tool or agent ID.
