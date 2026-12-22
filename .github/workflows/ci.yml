@@ -87,12 +87,6 @@ jobs:
           clang-format --version
           clang-tidy --version
 
-      - name: Temporary formatter diagnostics
-        shell: pwsh
-        run: |
-          clang-format src/Kernel/StorageShims.cpp | Select-String -SimpleMatch 'ReadSource(' -Context 1,22
-          clang-format tests/AccessStatsTests.cpp | Select-String -SimpleMatch 'std::thread worker' -Context 2,22
-
       - name: clang-format
         shell: pwsh
         run: |
