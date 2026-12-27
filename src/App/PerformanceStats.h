@@ -11,6 +11,9 @@
 namespace OpenEra::App
 {
 // Frame times over a window of frames, in milliseconds.
+// Percentile vocabulary and sample floors follow HelaFaye/PengVin's public performance schema
+// (GPL-3.0-or-later, commit 2aba0df3a036603e61fdfbdd8408781f5c2bd4c9,
+// crates/pengvin-core/src/diagnostics/perf/bins.rs); OpenEra computes these values independently.
 struct FrameSummary
 {
     size_t Frames = 0;
@@ -18,6 +21,10 @@ struct FrameSummary
     double AverageMs = 0;
     double Fps = 0;              // From the average frame time.
     double OnePercentLowFps = 0; // From the average of the slowest 1% of frames (at least one).
+    double P50Ms = 0;            // Nearest-rank median.
+    std::optional<double> P95Ms; // Available with at least 20 frames.
+    std::optional<double> P99Ms; // Available with at least 100 frames.
+    double MaxMs = 0;
 };
 
 // Summarises `frameMs`, oldest first. No frames: all zero.

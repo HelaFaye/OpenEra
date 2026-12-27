@@ -23,6 +23,12 @@ TEST_CASE("Frame summaries give the latest, average and 1% low frame rates", "[o
     CHECK(summary.AverageMs == Approx(10.4));
     CHECK(summary.Fps == Approx(1000.0 / 10.4));
     CHECK(summary.OnePercentLowFps == Approx(20.0));
+    CHECK(summary.P50Ms == Approx(10.0));
+    REQUIRE(summary.P95Ms);
+    CHECK(*summary.P95Ms == Approx(10.0));
+    REQUIRE(summary.P99Ms);
+    CHECK(*summary.P99Ms == Approx(10.0));
+    CHECK(summary.MaxMs == Approx(50.0));
 
     // With 150 frames the slowest 1% is two of them.
     std::vector<double> more(148, 10.0);
@@ -30,10 +36,28 @@ TEST_CASE("Frame summaries give the latest, average and 1% low frame rates", "[o
     more.push_back(20.0);
     CHECK(SummarizeFrames(more).OnePercentLowFps == Approx(1000.0 / 30.0));
     CHECK(SummarizeFrames(more).CurrentMs == 20.0);
+    CHECK(SummarizeFrames(more).P50Ms == Approx(10.0));
+    REQUIRE(SummarizeFrames(more).P95Ms);
+    CHECK(*SummarizeFrames(more).P95Ms == Approx(10.0));
+    REQUIRE(SummarizeFrames(more).P99Ms);
+    CHECK(*SummarizeFrames(more).P99Ms == Approx(20.0));
+    CHECK(SummarizeFrames(more).MaxMs == Approx(40.0));
+
+    const std::vector<double> nineteen(19, 10.0);
+    CHECK_FALSE(SummarizeFrames(nineteen).P95Ms);
+    CHECK_FALSE(SummarizeFrames(nineteen).P99Ms);
+
+    const std::vector<double> ninetyNine(99, 10.0);
+    REQUIRE(SummarizeFrames(ninetyNine).P95Ms);
+    CHECK_FALSE(SummarizeFrames(ninetyNine).P99Ms);
 
     const std::vector<double> one{25.0};
     CHECK(SummarizeFrames(one).Fps == Approx(40.0));
     CHECK(SummarizeFrames(one).OnePercentLowFps == Approx(40.0));
+    CHECK(SummarizeFrames(one).P50Ms == Approx(25.0));
+    CHECK_FALSE(SummarizeFrames(one).P95Ms);
+    CHECK_FALSE(SummarizeFrames(one).P99Ms);
+    CHECK(SummarizeFrames(one).MaxMs == Approx(25.0));
 }
 
 TEST_CASE("CPU use is a share of every processor's time", "[overlay]")
