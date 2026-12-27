@@ -56,7 +56,17 @@ std::optional<Shape> Classify(uint32_t first, std::optional<uint32_t> second) no
         switch (Bits(first, 25, 7))
         {
         case 0x3F:
-            return MakeShape(Rdna2Encoding::Vop1, Bits(first, 9, 8), 1 + extra);
+        {
+            const uint32_t opcode = Bits(first, 9, 8);
+            // v_nop, v_pipeflush and v_clrexcp have no SRC0. The field may
+            // contain arbitrary bits, including values used as extension
+            // markers by other VOP encodings; it never adds a dword here.
+            if (opcode == 0x00 || opcode == 0x1B || opcode == 0x41)
+            {
+                return MakeShape(Rdna2Encoding::Vop1, opcode, 1);
+            }
+            return MakeShape(Rdna2Encoding::Vop1, opcode, 1 + extra);
+        }
         case 0x3E:
             return MakeShape(Rdna2Encoding::Vopc, Bits(first, 17, 8), 1 + extra);
         default:

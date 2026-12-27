@@ -36,6 +36,11 @@ std::optional<std::vector<std::byte>> ReadBytes(const std::filesystem::path& pat
         return std::nullopt;
     }
     const std::string text((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
+    // Empty translations are never valid cache entries. Treat a torn zero-length file as a miss.
+    if (text.empty())
+    {
+        return std::nullopt;
+    }
     std::vector<std::byte> bytes(text.size());
     std::memcpy(bytes.data(), text.data(), text.size());
     return bytes;
@@ -45,27 +50,42 @@ std::optional<std::vector<std::byte>> ReadBytes(const std::filesystem::path& pat
 // the same shader don't mix.
 bool WriteBytes(const std::filesystem::path& path, std::span<const std::byte> bytes)
 {
+    if (bytes.empty())
+    {
+        return false;
+    }
     std::error_code error;
     std::filesystem::create_directories(path.parent_path(), error);
+    if (error)
+    {
+        return false;
+    }
+    static std::atomic<uint64_t> sequence{0};
     auto temporary = path;
-    temporary += std::format(".{}.tmp", GetCurrentThreadId());
+    temporary += std::format(".{}.{}.{}.tmp", GetCurrentProcessId(), GetCurrentThreadId(),
+                             sequence.fetch_add(1, std::memory_order_relaxed));
     {
         std::string text(bytes.size(), '\0');
         std::memcpy(text.data(), bytes.data(), bytes.size());
         std::ofstream stream(temporary, std::ios::binary | std::ios::trunc);
-        if (!stream.write(text.data(), std::ssize(text)).flush())
+        stream.write(text.data(), std::ssize(text));
+        stream.flush();
+        stream.close();
+        if (!stream)
         {
             std::filesystem::remove(temporary, error);
             return false;
         }
     }
-    std::filesystem::rename(temporary, path, error);
-    if (error)
+    // Replace an invalid/torn old entry atomically. Unique process/thread/sequence names also
+    // prevent separate processes with the same thread id from sharing a temporary file.
+    if (MoveFileExW(temporary.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != FALSE)
     {
-        std::filesystem::remove(temporary, error);
-        return std::filesystem::exists(path, error);
+        return true;
     }
-    return true;
+    const bool anotherPublisherWon = ReadBytes(path).has_value();
+    std::filesystem::remove(temporary, error);
+    return anotherPublisherWon;
 }
 
 struct ActiveCache
@@ -142,14 +162,66 @@ std::optional<std::vector<std::byte>> ShaderCache::Find(const ShaderHash& hash) 
 
 bool ShaderCache::Store(const ShaderHash& hash, std::span<const std::byte> dxil) const
 {
-    return WriteBytes(m_directory / kTranslationFolder / (ToHex(hash) + ".dxil"), dxil);
+    return !dxil.empty() && WriteBytes(m_directory / kTranslationFolder / (ToHex(hash) + ".dxil"), dxil);
+}
+
+std::shared_ptr<std::mutex> ShaderCache::Flight(const ShaderHash& hash) const
+{
+    const std::scoped_lock lock(m_flightsLock);
+    if (const auto it = m_flights.find(hash); it != m_flights.end())
+    {
+        if (auto existing = it->second.lock())
+        {
+            return existing;
+        }
+    }
+    auto flight = std::make_shared<std::mutex>();
+    m_flights.insert_or_assign(hash, flight);
+    // Keep bookkeeping bounded by dropping expired per-key locks occasionally.
+    if (m_flights.size() > 256)
+    {
+        for (auto it = m_flights.begin(); it != m_flights.end();)
+        {
+            it = it->second.expired() ? m_flights.erase(it) : std::next(it);
+        }
+    }
+    return flight;
+}
+
+std::optional<std::vector<std::byte>> ShaderCache::FindOrCreate(const ShaderHash& hash, const Generator& generate) const
+{
+    if (auto found = Find(hash))
+    {
+        return found;
+    }
+    if (!generate)
+    {
+        return std::nullopt;
+    }
+    const auto flight = Flight(hash);
+    const std::scoped_lock lock(*flight);
+    if (auto found = Find(hash))
+    {
+        return found;
+    }
+    auto generated = generate();
+    if (!generated || generated->empty())
+    {
+        return std::nullopt;
+    }
+    // The translation is usable this run even when the cache directory is read-only or full.
+    std::ignore = Store(hash, *generated);
+    return generated;
 }
 
 bool ShaderCache::Remember(const ShaderHash& hash, std::span<const std::byte> container) const
 {
     const auto path = m_directory / "Native" / (ToHex(hash) + ".dxbc");
-    std::error_code error;
-    return std::filesystem::exists(path, error) || WriteBytes(path, container);
+    if (ReadBytes(path))
+    {
+        return true;
+    }
+    return WriteBytes(path, container);
 }
 
 std::vector<std::filesystem::path> ShaderCache::Remembered() const
@@ -215,26 +287,30 @@ std::optional<std::vector<std::byte>> ResolveNativeShader(std::span<const std::b
         {
             return std::nullopt;
         }
+        if (mode == ShaderMode::Runtime)
+        {
+            return cache->FindOrCreate(*hash,
+                                       [&]() -> std::optional<std::vector<std::byte>>
+                                       {
+                                           auto translation = TranslateNativeShader(container);
+                                           if (const auto handler = UnsupportedHandler().load())
+                                           {
+                                               for (const auto& mnemonic : translation.Unsupported)
+                                               {
+                                                   handler(mnemonic);
+                                               }
+                                           }
+                                           if (translation.Dxil.empty())
+                                           {
+                                               std::ignore = cache->Remember(*hash, container);
+                                               return std::nullopt;
+                                           }
+                                           return std::move(translation.Dxil);
+                                       });
+        }
         if (auto found = cache->Find(*hash))
         {
             return found;
-        }
-        if (mode == ShaderMode::Runtime)
-        {
-            auto translation = TranslateNativeShader(container);
-            if (const auto handler = UnsupportedHandler().load())
-            {
-                for (const auto& mnemonic : translation.Unsupported)
-                {
-                    handler(mnemonic);
-                }
-            }
-            if (!translation.Dxil.empty())
-            {
-                // Used now even if it can't be kept.
-                std::ignore = cache->Store(*hash, translation.Dxil);
-                return std::move(translation.Dxil);
-            }
         }
         std::ignore = cache->Remember(*hash, container);
         return std::nullopt;
@@ -377,8 +453,7 @@ BakeResult BakeShaders(const ShaderCache& cache, unsigned jobs)
                 ++result.Unreadable;
                 continue;
             }
-            std::error_code error;
-            if (std::filesystem::exists(cache.Directory() / kTranslationFolder / (ToHex(*hash) + ".dxil"), error))
+            if (cache.Find(*hash))
             {
                 const std::scoped_lock guard(lock);
                 ++result.AlreadyCached;
