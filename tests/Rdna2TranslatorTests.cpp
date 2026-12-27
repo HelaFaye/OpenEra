@@ -126,6 +126,21 @@ TEST_CASE("Compute shaders share LDS and wait at barriers", "[graphics][shaders]
     CHECK(hlsl.Source.find("GroupMemoryBarrierWithGroupSync") != std::string::npos);
 }
 
+TEST_CASE("DS compare-store translation honors return encoding", "[graphics][shaders][rdna2]")
+{
+    Program program;
+    // DS address/data fields are raw 8-bit VGPR indices, unlike VOP source codes.
+    program.Ds("ds_cmpst_b32", 6, 1, 2, 3, 4)
+        .Ds("ds_cmpst_rtn_b32", 7, 1, 4, 5, 8);
+    const auto hlsl = Translate(Ended(program), ShaderStage::Compute, {8, 1, 1});
+
+    CHECK(hlsl.Source.find("InterlockedCompareExchange") != std::string::npos);
+    CHECK(hlsl.Source.find(", v2, v3, o)") != std::string::npos);
+    CHECK(hlsl.Source.find(", v4, v5, o)") != std::string::npos);
+    CHECK(hlsl.Source.find("v6 = (act) ? (o) : v6;") == std::string::npos);
+    CHECK(hlsl.Source.find("v7 = (act) ? (o) : v7;") != std::string::npos);
+}
+
 TEST_CASE("Vertex and pixel interfaces translate", "[graphics][shaders][rdna2]")
 {
     const auto vertex = Translate(FullScreenVertexShader(), ShaderStage::Vertex);
