@@ -482,6 +482,62 @@ TEST_CASE("Canceling an XAsync call ends it with E_ABORT", "[gdk][xasync]")
     CHECK(provider.Cleanups == 1);
 }
 
+TEST_CASE("XAsync defers an inline completion until DoWork has returned", "[gdk][xasync]")
+{
+    const Queue queue(Mode::Manual, Mode::Immediate);
+    struct State
+    {
+        std::atomic<bool> WorkReturned{false};
+        std::atomic<bool> CallbackRanTooEarly{false};
+        std::atomic<int> CallbackCount{0};
+        std::atomic<int> Cleanups{0};
+    } state;
+
+    const auto provider = [](AsyncOp op, const AsyncProviderData* data) noexcept -> int32_t
+    {
+        auto* shared = static_cast<State*>(data->Context);
+        switch (op)
+        {
+        case AsyncOp::Begin:
+            return AsyncSchedule(data->Async, 0);
+        case AsyncOp::DoWork:
+            // With an Immediate completion port, this must not call the user
+            // callback until this provider callback has returned to RunWork.
+            AsyncComplete(data->Async, kOk, 0);
+            shared->WorkReturned.store(true);
+            return kOk;
+        case AsyncOp::Cleanup:
+            ++shared->Cleanups;
+            return kOk;
+        case AsyncOp::GetResult:
+        case AsyncOp::Cancel:
+            return kOk;
+        }
+        return kOk;
+    };
+
+    AsyncBlock block{};
+    block.Queue = queue.Get();
+    block.Context = &state;
+    block.Callback = [](AsyncBlock* async)
+    {
+        auto* shared = static_cast<State*>(async->Context);
+        if (!shared->WorkReturned.load())
+        {
+            shared->CallbackRanTooEarly.store(true);
+        }
+        ++shared->CallbackCount;
+    };
+
+    REQUIRE(AsyncBegin(&block, &state, nullptr, nullptr, provider) == kOk);
+    REQUIRE(TaskQueueDispatch(queue.Get(), Port::Work, 0));
+    CHECK(state.WorkReturned);
+    CHECK_FALSE(state.CallbackRanTooEarly);
+    CHECK(state.CallbackCount == 1);
+    CHECK(state.Cleanups == 1);
+    CHECK(AsyncGetStatus(&block, false) == kOk);
+}
+
 TEST_CASE("A failing Begin ends the call at once", "[gdk][xasync]")
 {
     const Queue queue(Mode::Manual, Mode::Manual);
