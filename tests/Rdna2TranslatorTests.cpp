@@ -110,20 +110,50 @@ TEST_CASE("Compute shaders share LDS and wait at barriers", "[graphics][shaders]
 {
     Program program;
     program.Vop2("v_lshlrev_b32", 1, Int(2), V(0))
-        .Ds("ds_write_b32", 0, V(1), V(0), 0)
+        .Ds("ds_write_b32", 0, 1, 0, 0)
         .Sopp("s_waitcnt")
         .Sopp("s_barrier")
-        .Ds("ds_read_b32", 2, V(1), 0, 0, 4)
-        .Ds("ds_add_u32", 0, V(1), V(2), 0)
-        .Ds("ds_max_i32", 0, V(1), V(0), 0)
-        .Ds("ds_min_rtn_i32", 4, V(1), V(0), 0)
-        .Ds("ds_read_u16_d16_hi", 5, V(1), 0, 0, 2)
-        .Ds("ds_write_b16_d16_hi", 0, V(1), V(5), 0)
-        .Ds("ds_swizzle_b32", 3, V(2), 0, 0, 0x1F, 0x04);
+        .Ds("ds_read_b32", 2, 1, 0, 0, 4)
+        .Ds("ds_add_u32", 0, 1, 2, 0)
+        .Ds("ds_max_i32", 0, 1, 0, 0)
+        .Ds("ds_min_rtn_i32", 4, 1, 0, 0)
+        .Ds("ds_read_u16_d16_hi", 5, 1, 0, 0, 2)
+        .Ds("ds_write_b16_d16_hi", 0, 1, 5, 0)
+        .Ds("ds_swizzle_b32", 3, 2, 0, 0, 0x1F, 0x04);
     const auto hlsl = Translate(Ended(program), ShaderStage::Compute, {8, 8, 1});
     CHECK(hlsl.Source.find("[numthreads(8, 8, 1)]") != std::string::npos);
     CHECK(hlsl.Source.find("groupshared") != std::string::npos);
     CHECK(hlsl.Source.find("GroupMemoryBarrierWithGroupSync") != std::string::npos);
+}
+
+TEST_CASE("DS assembler rejects VOP-encoded register operands", "[graphics][shaders][rdna2]")
+{
+    Program valid;
+    CHECK_NOTHROW(valid.Ds("ds_write_b32", 0, 1, 2, 0));
+
+    Program invalidAddress;
+    CHECK_THROWS_AS(invalidAddress.Ds("ds_write_b32", 0, V(1), 2, 0), std::invalid_argument);
+
+    Program invalidData;
+    CHECK_THROWS_AS(invalidData.Ds("ds_write_b32", 0, 1, V(2), 0), std::invalid_argument);
+
+    Program invalidOffset;
+    CHECK_THROWS_AS(invalidOffset.Ds("ds_write_b32", 0, 1, 2, 0, 0x100), std::invalid_argument);
+}
+
+TEST_CASE("DS masked OR atomics translate both return modes", "[graphics][shaders][rdna2]")
+{
+    Program program;
+    // DS address/data fields are raw 8-bit VGPR indices, unlike VOP source codes.
+    program.Ds("ds_mskor_b32", 4, 1, 2, 3, 4)
+        .Ds("ds_mskor_rtn_b32", 5, 1, 6, 7, 8);
+    const auto hlsl = Translate(Ended(program), ShaderStage::Compute, {8, 1, 1});
+
+    CHECK(hlsl.Source.find("InterlockedCompareExchange") != std::string::npos);
+    CHECK(hlsl.Source.find("(seen & ~v2) | v3") != std::string::npos);
+    CHECK(hlsl.Source.find("(seen & ~v6) | v7") != std::string::npos);
+    CHECK(hlsl.Source.find("v5 = (act) ? (o) : v5;") != std::string::npos);
+    CHECK(hlsl.Source.find("v4 = (act) ? (o) : v4;") == std::string::npos);
 }
 
 TEST_CASE("Vertex and pixel interfaces translate", "[graphics][shaders][rdna2]")
