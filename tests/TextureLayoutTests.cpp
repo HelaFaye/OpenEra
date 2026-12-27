@@ -182,3 +182,57 @@ TEST_CASE("xg_xs.dll hands out texture computers", "[graphics][textures]")
     CHECK(OpenEra::Kernel::FromShimProc<ULONG STDMETHODCALLTYPE(void*)>(slot(1))(computer) == 0);
     // NOLINTEND(cppcoreguidelines-pro-bounds-pointer-arithmetic)
 }
+
+TEST_CASE("Texture descriptions enforce RDNA2 mode constraints", "[graphics][textures]")
+{
+    // These edge cases were raised in HelaFaye/Belobug-HUD-Audit-Handoff
+    // PR #7 (GPL-3.0-or-later) and cross-checked against the AMD addrlib
+    // GFX10 validation rules documented at the top of TextureLayout.cpp.
+    // This test and the implementation are OpenEra-native.
+    const auto twoD = [](uint32_t swizzle, uint32_t samples, uint32_t block, uint32_t elementBytes)
+    {
+        return PlaneDesc{.Dimension = TextureDimension::Texture2D,
+                         .Width = 256,
+                         .Height = 256,
+                         .Depth = 1,
+                         .Mips = 1,
+                         .ElementBytes = elementBytes,
+                         .Block = block,
+                         .Samples = samples,
+                         .Swizzle = swizzle};
+    };
+
+    // Multisampling is supported only for uncompressed 2D surfaces in Z or R order.
+    CHECK(PlaneLayout::Create(twoD(SwizzleMode::kDepth64KBX, 4, 1, 4)));
+    CHECK(PlaneLayout::Create(twoD(SwizzleMode::kRender64KBX, 4, 1, 4)));
+    for (const uint32_t swizzle : {SwizzleMode::kStandard64KB, SwizzleMode::kDisplay64KB,
+                                   SwizzleMode::kStandard4KBX, SwizzleMode::kRender4KBX})
+    {
+        CHECK_FALSE(PlaneLayout::Create(twoD(swizzle, 4, 1, 4)));
+    }
+    CHECK_FALSE(PlaneLayout::Create(twoD(SwizzleMode::kRender64KBX, 4, 4, 8)));
+
+    // Z order supports at most 8-byte elements and no block-compressed surfaces.
+    CHECK(PlaneLayout::Create(twoD(SwizzleMode::kDepth64KBX, 1, 1, 8)));
+    CHECK_FALSE(PlaneLayout::Create(twoD(SwizzleMode::kDepth64KBX, 1, 1, 16)));
+    CHECK_FALSE(PlaneLayout::Create(twoD(SwizzleMode::kDepth64KBX, 1, 4, 8)));
+
+    const auto oneD = [](uint32_t swizzle)
+    {
+        return PlaneDesc{.Dimension = TextureDimension::Texture1D,
+                         .Width = 64,
+                         .Height = 1,
+                         .Depth = 1,
+                         .Mips = 1,
+                         .ElementBytes = 4,
+                         .Block = 1,
+                         .Samples = 1,
+                         .Swizzle = swizzle};
+    };
+    // GFX10's 1D swizzle mask permits linear, Z and R only.
+    CHECK(PlaneLayout::Create(oneD(SwizzleMode::kLinear)));
+    CHECK(PlaneLayout::Create(oneD(SwizzleMode::kDepth64KBX)));
+    CHECK(PlaneLayout::Create(oneD(SwizzleMode::kRender64KBX)));
+    CHECK_FALSE(PlaneLayout::Create(oneD(SwizzleMode::kStandard64KB)));
+    CHECK_FALSE(PlaneLayout::Create(oneD(SwizzleMode::kDisplay256B)));
+}

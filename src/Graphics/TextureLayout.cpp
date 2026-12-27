@@ -206,9 +206,18 @@ std::optional<PlaneLayout> PlaneLayout::Create(const PlaneDesc& desc)
         blockLog2 && inRange(desc.Width) && inRange(desc.Height) && inRange(desc.Depth) && desc.Mips >= 1 &&
         desc.Mips <= kMaxMips && std::has_single_bit(desc.ElementBytes) && desc.ElementBytes <= 16 &&
         (desc.Block == 1 || desc.Block == 4) && std::has_single_bit(desc.Samples) && desc.Samples <= 8 &&
+        // AMD addrlib's Gfx10Lib::ValidateNonSwModeParams / ValidateSwModeParams:
+        // multisampling is single-mip 2D, uncompressed, and only Z or R order.
         (desc.Samples == 1 ||
-         (desc.Dimension == TextureDimension::Texture2D && desc.Mips == 1 && mode != SwizzleMode::kLinear)) &&
-        (desc.Dimension != TextureDimension::Texture1D || desc.Height == 1) &&
+         (desc.Dimension == TextureDimension::Texture2D && desc.Mips == 1 && desc.Block == 1 &&
+          (mode == SwizzleMode::kDepth64KBX || mode == SwizzleMode::kRender64KBX))) &&
+        // Z order holds at most 64 bits per element and no compressed blocks.
+        (mode != SwizzleMode::kDepth64KBX || (desc.ElementBytes <= 8 && desc.Block == 1)) &&
+        // Gfx10Rsrc1dSwModeMask: 1D surfaces support linear, Z and R modes only.
+        (desc.Dimension != TextureDimension::Texture1D ||
+         (desc.Height == 1 &&
+          (mode == SwizzleMode::kLinear || mode == SwizzleMode::kDepth64KBX ||
+           mode == SwizzleMode::kRender64KBX))) &&
         (desc.Dimension != TextureDimension::Texture3D || threeDMode);
     if (!valid)
     {
