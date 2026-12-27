@@ -13,6 +13,7 @@ The default-branch README's subsystem table remains the concise description of t
 | PR | Scope | Exact head CI | Current state |
 |---|---|---|---|
 | [#30](https://github.com/HelaFaye/OpenEra/pull/30) | Generic frame-time percentile reporting (P50/P95/P99 and maximum) | [#51039611776](https://github.com/HelaFaye/OpenEra/actions/runs/51039611776) passed | Open, ready for review; not merged |
+| [#14](https://github.com/HelaFaye/OpenEra/pull/14) | Synthetic RDNA2 wave32 logical-subwave regression for pixel-stage first-lane, lane-read and lane-count operations | [#52168022294](https://github.com/HelaFaye/OpenEra/actions/runs/52168022294) passed all four jobs | Open draft; test-only; no Radeon/GPU qualification |
 | [#26](https://github.com/HelaFaye/OpenEra/pull/26) | Per-run DirectStorage access telemetry | [#50917607532](https://github.com/HelaFaye/OpenEra/actions/runs/50917607532) passed | Open draft; not merged |
 | [#27](https://github.com/HelaFaye/OpenEra/pull/27) | Drain in-flight DirectStorage operations before report snapshots | [#50942152844](https://github.com/HelaFaye/OpenEra/actions/runs/50942152844) passed | Open draft, stacked on #26; not merged |
 | [#25](https://github.com/HelaFaye/OpenEra/pull/25) | Document OpenEra/SixEra separation and backport policy | Exact-head status not asserted here | Open draft; documentation-only |
@@ -24,6 +25,7 @@ Other open PRs cover discrete graphics translator semantics, kernel async comple
 - Frame-time percentile reporting is proposed in PR #30; it is not a measured performance improvement.
 - DirectStorage access telemetry and snapshot-drain correctness are proposed in PRs #26/#27. Access counts, bytes, offsets and source attribution are not physical-device service latency.
 - Synthetic CI and host builds validate only the code paths exercised by those tests. They do not establish title compatibility, GPU correctness, or target-hardware performance.
+- PR #14 adds generated-HLSL regression coverage for logical wave32 subwaves on wider host waves. It passes exact-head host CI, but does not establish DXIL hardware execution or Radeon wave semantics.
 - Heavy GPU tests, benchmarks and user-owned title runs remain local qualification work.
 - SixEra-derived changes are not automatically eligible for OpenEra. Every backport must independently satisfy OpenEra's original `CONTRIBUTING.md`.
 
