@@ -155,19 +155,27 @@ TEST_CASE("Wave32 shader semantics are partitioned across a wider host wave",
            "[graphics][shaders][rdna2]")
 {
     Program program;
-    program.Vop1("v_readfirstlane_b32", 1, V(0));
-    const auto hlsl = Translate(Ended(program), ShaderStage::Compute);
+    program.Vop1("v_readfirstlane_b32", 4, V(0))
+        .Vop3("v_readlane_b32", 5, V(1), Int(31))
+        .Vop3("v_mbcnt_lo_u32_b32", 6, kMinusOne, Int(0))
+        .Vop1("v_mov_b32", 4, S(4))
+        .Vop1("v_mov_b32", 5, S(5))
+        .Vop1("v_mov_b32", 7, Int(0))
+        .Export(0, 4);
+    const auto hlsl = Translate(Ended(program), ShaderStage::Pixel);
     CHECK_FALSE(hlsl.Wave64);
     CHECK(hlsl.Source.find("#define WAVE64 0") != std::string::npos);
     CHECK(hlsl.Source.find("#define WAVE 32u") != std::string::npos);
 
-    // WaveGetLaneIndex is the physical host-wave index. The translator maps
-    // each 32-lane native wave into its own logical subwave when the host wave
-    // is wider, and selects the matching 32-bit ballot word.
+    // A physical 64-lane host wave contains two logical wave32 groups. The generated
+    // helpers must pick each group's ballot word and constrain every lane read to that group.
     CHECK(hlsl.Source.find("g_lane = hostLane & 31u;") != std::string::npos);
     CHECK(hlsl.Source.find("g_wave = hostLane / 32u;") != std::string::npos);
     CHECK(hlsl.Source.find("g_wave == 0u ? b.x : g_wave == 1u ? b.y") != std::string::npos);
     CHECK(hlsl.Source.find("g_wave * WAVE + (i & (WAVE - 1u))") != std::string::npos);
+    CHECK(hlsl.Source.find("s4 = ReadLane(v0, FirstLane(exec_lo, exec_hi));") != std::string::npos);
+    CHECK(hlsl.Source.find("s5 = ReadLane(v1, 31u);") != std::string::npos);
+    CHECK(hlsl.Source.find("countbits(") != std::string::npos);
 }
 
 TEST_CASE("A wave64 mask with no register after its destination is unsupported", "[graphics][shaders][rdna2]")
