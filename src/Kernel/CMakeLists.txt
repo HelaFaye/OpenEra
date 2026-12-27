@@ -39,6 +39,8 @@ add_library(OpenEraKernel STATIC
     AudioShims.cpp
     StorageShims.h
     StorageShims.cpp
+    LocalSaveStore.h
+    LocalSaveStore.cpp
     Recording.h
     Recording.cpp
     RuntimeInterfaces.h
@@ -50,4 +52,5 @@ target_link_libraries(OpenEraKernel
         OpenEra::Core
     PRIVATE
         OpenEra::CompileOptions
-        OpenEra::CoreCheck)
+        OpenEra::CoreCheck
+        bcrypt)
