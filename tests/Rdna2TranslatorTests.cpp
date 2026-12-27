@@ -126,6 +126,32 @@ TEST_CASE("Compute shaders share LDS and wait at barriers", "[graphics][shaders]
     CHECK(hlsl.Source.find("GroupMemoryBarrierWithGroupSync") != std::string::npos);
 }
 
+TEST_CASE("VOP3 cmpx writes EXEC instead of its encoded vector destination", "[graphics][shaders][rdna2]")
+{
+    // Belobug's VIctory audit identified VOP3 compares incorrectly reporting
+    // the encoded Vdst as their result register. RDNA2 v_cmpx writes EXEC;
+    // the low destination bits are not an ordinary VGPR or SGPR destination.
+    Program wave32;
+    wave32.Vop3("v_cmpx_lt_u32", S(20), V(0), V(1))
+        .Vop1("v_mov_b32", 2, kOne);
+    const auto hlsl32 = Translate(Ended(wave32), ShaderStage::Compute);
+    CHECK(hlsl32.Source.find("exec_lo = Ballot(act && (a < b)).x;") != std::string::npos);
+    CHECK(hlsl32.Source.find("s20 = Ballot") == std::string::npos);
+    CHECK(hlsl32.Source.find("v2 = (act) ?") != std::string::npos);
+
+    Program wave64;
+    wave64.Sop1("s_and_saveexec_b64", S(0), kVccLo)
+        .Vop3("v_cmpx_lt_u32", S(20), V(0), V(1))
+        .Vop1("v_mov_b32", 2, kOne);
+    const auto hlsl64 = Translate(Ended(wave64), ShaderStage::Compute);
+    CHECK(hlsl64.Wave64);
+    CHECK(hlsl64.Source.find("uint2 m = Ballot(act && (a < b));") != std::string::npos);
+    CHECK(hlsl64.Source.find("exec_lo = m.x;") != std::string::npos);
+    CHECK(hlsl64.Source.find("exec_hi = m.y;") != std::string::npos);
+    CHECK(hlsl64.Source.find("s20 = Ballot") == std::string::npos);
+    CHECK(hlsl64.Source.find("v2 = (act) ?") != std::string::npos);
+}
+
 TEST_CASE("Vertex and pixel interfaces translate", "[graphics][shaders][rdna2]")
 {
     const auto vertex = Translate(FullScreenVertexShader(), ShaderStage::Vertex);
