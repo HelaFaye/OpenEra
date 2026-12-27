@@ -12,7 +12,7 @@
 ![Platform](https://img.shields.io/badge/Platform-Windows%20x64-0078D4?style=for-the-badge&logo=windows&logoColor=white)
 ![C++20](https://img.shields.io/badge/C%2B%2B-20-00599C?style=for-the-badge&logo=cplusplus&logoColor=white)
 
-[**Join our Discord**](https://discord.gg/openera) · [API Coverage](#api-coverage) · [Architecture](#architecture) · [Project Status](#project-status) · [Compatibility](COMPATIBILITY.md) · [Building](#building-from-source) · [Contributing](CONTRIBUTING.md)
+[**Join our Discord**](https://discord.gg/openera) · [API Coverage](#api-coverage) · [Architecture](#architecture) · [Project Status](#project-status) · [Development status](docs/DEVELOPMENT-STATUS.md) · [Compatibility](COMPATIBILITY.md) · [Building](#building-from-source) · [Contributing](CONTRIBUTING.md)
 
 </div>
 
