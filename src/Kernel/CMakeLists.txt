@@ -7,6 +7,8 @@ add_library(OpenEraKernel STATIC
     ShimModule.cpp
     StubRegistry.h
     StubRegistry.cpp
+    LocalProfileStore.h
+    LocalProfileStore.cpp
     TitleFileSystem.h
     TitleFileSystem.cpp
     FileShims.h
@@ -50,4 +52,5 @@ target_link_libraries(OpenEraKernel
         OpenEra::Core
     PRIVATE
         OpenEra::CompileOptions
-        OpenEra::CoreCheck)
+        OpenEra::CoreCheck
+        bcrypt)
