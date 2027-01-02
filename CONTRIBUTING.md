@@ -23,6 +23,17 @@ OpenEra reimplements behaviour; it never copies it. Every structure, constant, f
 - Headers, libraries or samples from the Microsoft GDK. The public GDK documentation may be *read* for reference, but its headers must not be copied or paraphrased line by line: write OpenEra's own declarations from the documented behaviour.
 - Encryption keys, certificates, console firmware, or any proprietary blob.
 - Game files, dumps or assets, in the repository, in issues, or in pull requests.
+
+### Protected real-title test inputs
+
+The source-control prohibition above does not prohibit a maintainer-authorized test job from reading a title the user owns. A narrowly scoped protected CI workflow may receive user-supplied title inputs through the approved encrypted payload broker when the exact test purpose, source, destination, workflow/job identity, and retention have been approved.
+
+- Encrypt sensitive payloads with authenticated encryption before external transfer or persistent storage. Artifacts and caches, including cache saves/restores and post-job snapshots, may retain sensitive bytes only as ciphertext; keep the key out of the same artifact/cache and release it separately to the exact trusted job.
+- Decrypt only into a private, job-scoped temporary directory. Do not cache, artifact, log, commit, attach, or publish plaintext game files, derived assets, captures, dumps, or raw profiles. Clean the plaintext directory on every job outcome; treat deletion as best effort, not secure erasure.
+- Do not give payload access to fork pull requests, untrusted branches, or jobs that execute unreviewed changes while plaintext is available. Pin and review the workflow identity, require environment approval, impose file/byte/retention limits, and record per-file provenance and hashes.
+- This exception permits testing with user-authorized inputs; it does not relax the clean-room source rules. Implementations must still derive behavior only from allowed public sources, compatible code, or controlled observation of titles the user owns. It does not permit proprietary SDKs, system binaries, console firmware, keys, or certificates.
+- Keep raw system-wide traces and detailed access profiles local unless each exact profile class and destination receives separate approval and an encryption/sanitization review.
+
 - Loading Xbox system DLLs from a console dump. OpenEra only maps title modules, and uses its own shims and the host's Windows DLLs.
 
 ### Attribution
@@ -196,7 +207,7 @@ A version that isn't newer than the last release fails the workflow. `openera --
 Use the **Compatibility report** issue template to report how a title behaves under OpenEra.
 
 - **Titles:** only report titles you own, run from your own unpacked title folder.
-- **Never attach, upload or link game files, dumps, keys or packages,** not even "just one file" for debugging.
+- **Never commit, attach, or link plaintext game files, dumps, keys or packages in the repository, issues, or pull requests**, not even "just one file" for debugging. Protected real-title CI inputs are governed only by the encrypted, owner-authorized workflow rules above; this is not permission to upload plaintext assets or proprietary system keys.
 - **Logs:** every run keeps a report folder, `%LOCALAPPDATA%\OpenEra\Titles\<identity>\Reports\<time>\`, which OpenEra prints when the run starts and ends. Attach its `openera.log` and paste its `summary.txt` into the report. Remove anything personal first, such as your user name in paths.
 - **Details:** give the OpenEra commit you tested, your Windows version, CPU and GPU, and the furthest point the title reached.
 - **Problems in OpenEra itself:** open a separate issue for each, linked from the report, so each can be tracked and fixed on its own.
